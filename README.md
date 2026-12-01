@@ -157,6 +157,8 @@ On Apple Silicon, Homebrew installs at `/opt/homebrew`; on Intel Macs, it instal
 - Optional AI Tool Stack casks through Homebrew when that stack is enabled
 - Claude Code through the Claude Code Installer, the vendor-published script at
   `https://claude.ai/install.sh`, when that stack is enabled
+- Grok Build TUI through the official unified installer at
+  `https://x.ai/cli/unified/install.sh`, when that stack is enabled
 
 Terrapod installs every TTF in that Jetendard release and verifies the asset digest published by GitHub. Terrapod checks the latest Jetendard release only when its managed font installer source changes or a failed install is retried. It sets only the font-family keys used by Ghostty, Zed buffers and terminals, and Orca terminals. Quit Orca before rerunning `tpod apply` when Jetendard settings are deferred. Terrapod does not uninstall existing JetBrains Mono Nerd Font or D2Coding copies. Restart Ghostty, Zed, or Orca if an existing window still uses a cached font.
 
@@ -169,22 +171,28 @@ Jetendard stays pinned to the release Terrapod installed between installation-so
 The helper installs every TTF from the latest stable release, removes the files the previous release owned, and rewrites the manifest that `tpod status` and `tpod doctor` read. Restart Ghostty, Zed, or Orca afterwards. Deleting that manifest is not an upgrade path: nothing reinstalls the font, and both checks report Jetendard as missing until the helper runs.
 
 macOS desktop applications are split into opt-in App Groups controlled by
-machine-local data keys. During Homebrew bootstrap, chezmoi renders selected
-groups from `Brewfile.macos-desktop-apps.tmpl` into a temporary Brewfile and
-installs that rendered bundle:
+machine-local data keys. During Homebrew bootstrap, chezmoi renders the
+Homebrew packages for selected groups from `Brewfile.macos-desktop-apps.tmpl`
+into a temporary Brewfile and installs the bundle.
 
 - `terminal-apps`: Ghostty, D2Coding, Hack Nerd Font, JetBrains Mono Nerd Font, and Noto Sans CJK KR.
 - `automation`: Hammerspoon, Karabiner-Elements, and Scroll Reverser.
 - `launcher`: Raycast and 1Password CLI.
 - `monitoring`: iStat Menus.
-- `development-apps`: Zed, Orca ADE (`stablyai/orca/orca`), and OrbStack.
+- `development-apps`: Zed, Orca ADE (`stablyai/orca/orca`), OrbStack, and the Grok Build desktop app.
 - `mobile-dev`: Android Studio and Maestro (`mobile-dev-inc/tap/maestro`).
 - `browsers`: ego lite and Google Chrome.
 - `ai-apps`: Claude (`claude`), ChatGPT including Codex (`chatgpt`), Gemini (`google-gemini`), and Grok Bot (`grok-bot`).
 
 On unsupported Macs, Terrapod excludes only Gemini from the installation bundle and prints the reason; Claude and ChatGPT still install. See [Google’s desktop requirements](https://gemini.google/desktop/). The legacy `codex-app` cask is deprecated; Terrapod uses [Homebrew’s recommended `chatgpt` replacement](https://formulae.brew.sh/cask/codex-app).
 
-Google Chrome is a Homebrew cask. ego lite has no official cask, so it is the one desktop app Terrapod installs directly: a separate step downloads the official macOS DMG for the Mac's architecture and copies the app to `/Applications`. That step runs only while `ego lite.app` is missing from `/Applications` and `~/Applications`, never opens the app, and never asks for `sudo`. ego lite's own updater owns its version, and a failed install records a warning that the next `tpod apply` retries. Earlier Terrapod releases declared Aside in this group; an existing Aside install stays on the machine unmanaged.
+Terrapod installs ego lite and the Grok Build desktop app from their official
+macOS DMGs. Each step selects the Mac's architecture and copies the app to
+`/Applications` only when it is absent from `/Applications` and
+`~/Applications`. Apply installs both apps without opening them or asking for
+`sudo`. Each app handles its own updates, and a failed install records a
+warning that the next `tpod apply` retries. An existing Aside or Cursor
+installation stays on the machine unmanaged.
 
 When installing Orca, Terrapod trusts only the fully-qualified `stablyai/orca/orca` cask, not the entire `stablyai/orca` tap.
 
@@ -248,10 +256,9 @@ Xvfb. Host-local configuration selects each service, Orca's port, and Grok
 Bot's display. Apply starts stopped services without restarting running apps.
 See [Run Orca and Grok Bot headless](docs/headless-services.md) for lingering,
 legacy-unit migration, Orca pairing, and temporary VNC sign-in.
-The Optional AI Tool Stack is also macOS-only, as a profile decision rather
-than a consequence of its package sources. Linux Homebrew installs the
-Antigravity CLI and Codex casks, which ship Linux builds, and the Claude Code
-installer supports Linux. Setup does not offer the stack on a VPS,
+The Optional AI Tool Stack is also macOS-only by profile policy. Linux Homebrew installs the
+Antigravity CLI and Codex casks, which ship Linux builds. The Claude Code and
+Grok Build TUI installers support Linux. Setup does not offer the stack on a VPS,
 the `development` Preset writes it disabled there, and `tpod status` and
 `tpod doctor` report it as not applicable.
 Only configure GitHub authentication on a VPS if write access is needed later.
@@ -269,8 +276,8 @@ result.
 
 ### Intentional Upgrades
 
-Homebrew owns shared user-facing CLI tools on both profiles and the enabled
-Optional AI Tool Stack on macOS. APT owns only Ubuntu system and bootstrap prerequisites.
+Homebrew owns shared user-facing CLI tools on both profiles and the Antigravity
+CLI and Codex casks on macOS. APT owns only Ubuntu system and bootstrap prerequisites.
 mise owns only the Development Runtime Stack.
 
 `tpod apply` restores missing Homebrew packages with
@@ -294,7 +301,7 @@ sudo apt upgrade
 Intentional CLI upgrades are explicit Homebrew operations. Upgrade all
 Homebrew-managed CLIs with `brew update` and `brew upgrade`, or target only the
 AI CLI casks when that is the intended scope.
-Claude Code updates itself and is not part of that command.
+Claude Code updates itself. Run `grok update` to update the Grok Build TUI.
 
 ```sh
 brew update
@@ -360,13 +367,13 @@ Optional stack profiles and macOS App Group settings are disabled by default.
 | --- | --- | --- |
 | `profile` | Detected by setup/configure | Records the active Terrapod machine profile. |
 | `enableEditorStack` | `false` | Enables the Optional Editor Stack, which manages the rich Neovim configuration. Plain Neovim remains in the Core Shell Stack either way. |
-| `enableAiCliTools` | `false` | Installs Antigravity CLI, Claude Code, and Codex: Antigravity CLI and Codex through Homebrew casks `antigravity-cli` and `codex`, and Claude Code through its official installer. macOS Terminal Profile only; ignored on the VPS Shell Profile. |
+| `enableAiCliTools` | `false` | Installs Antigravity CLI, Claude Code, Codex, and Grok Build TUI on the macOS Terminal Profile. Homebrew casks `antigravity-cli` and `codex` provide Antigravity CLI and Codex. Claude Code and Grok Build TUI use their official installers. The VPS Shell Profile ignores this setting. |
 | `enableDevelopmentWorkspace` | `false` | Enables the Optional Development Workspace preset, including the Optional Editor Stack, the Optional AI Tool Stack where it applies, and development-specific Zellij workspace surfaces. |
 | `enableMacosAppGroupTerminalApps` | `false` | Installs the terminal-apps macOS App Group: Ghostty, D2Coding, Hack Nerd Font, JetBrains Mono Nerd Font, and Noto Sans CJK KR. |
 | `enableMacosAppGroupAutomation` | `false` | Installs the automation macOS App Group: Hammerspoon, Karabiner-Elements, and Scroll Reverser. |
 | `enableMacosAppGroupLauncher` | `false` | Installs the launcher macOS App Group: Raycast and 1Password CLI. |
 | `enableMacosAppGroupMonitoring` | `false` | Installs the monitoring macOS App Group: iStat Menus. |
-| `enableMacosAppGroupDevelopmentApps` | `false` | Installs the development-apps macOS App Group: Zed, Orca ADE (`stablyai/orca/orca`), and OrbStack. |
+| `enableMacosAppGroupDevelopmentApps` | `false` | Installs Zed, Orca ADE (`stablyai/orca/orca`), OrbStack, and the Grok Build desktop app through the development-apps macOS App Group. |
 | `enableMacosAppGroupMobileDev` | `false` | Installs the mobile-dev macOS App Group: Android Studio and Maestro (`mobile-dev-inc/tap/maestro`). It also sets `ANDROID_HOME` and `JAVA_HOME`. |
 | `enableMacosAppGroupBrowsers` | `false` | Installs the browsers macOS App Group: ego lite and Google Chrome. |
 | `enableMacosAppGroupAiApps` | `false` | Installs the ai-apps macOS App Group: Claude, ChatGPT including Codex, Gemini, and Grok Bot. Gemini is installed only on Apple Silicon with macOS 15 or later. |

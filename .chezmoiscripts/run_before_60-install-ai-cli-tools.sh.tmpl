@@ -21,17 +21,13 @@ finish_install_warning_category
 {{ include "dot_local/lib/terrapod/homebrew-bundle.sh" }}
 
 ai_cli_brewfile=
-claude_code_installer=
-
-CLAUDE_CODE_CANONICAL_EXECUTABLE="$HOME/.local/bin/claude"
-CLAUDE_CODE_INSTALLER_URL=https://claude.ai/install.sh
 
 cleanup_ai_cli_install() {
   [ -z "$ai_cli_brewfile" ] || rm -f "$ai_cli_brewfile"
-  [ -z "$claude_code_installer" ] || rm -f "$claude_code_installer"
 }
 
-trap cleanup_ai_cli_install EXIT HUP INT TERM
+trap cleanup_ai_cli_install EXIT
+trap 'exit 1' HUP INT TERM
 
 setup_brew_environment() {
   brew_bin="$(terrapod_homebrew_find_standard_brew "{{ .chezmoi.os }}" || true)"
@@ -53,30 +49,34 @@ BREWFILE
   terrapod_homebrew_bundle_step "$brew_bin" "$ai_cli_brewfile" "$(terrapod_homebrew_hardware_arch "{{ .chezmoi.os }}" || true)"
 }
 
-install_claude_code() {
-  # The vendor installer always downloads the latest build, so running it on an
-  # existing install would upgrade Claude Code on every apply. Terrapod restores
-  # a missing install only; Claude Code's own updater owns version freshness.
-  [ ! -x "$CLAUDE_CODE_CANONICAL_EXECUTABLE" ] || return 0
+install_vendor_cli() (
+  app_name="$1"
+  executable="$HOME/.local/bin/$2"
+  installer_url="$3"
+  [ ! -x "$executable" ] || exit 0
 
-  echo "Installing Claude Code..."
-  claude_code_installer="$(mktemp "${TMPDIR:-/tmp}/terrapod-claude-code-installer.XXXXXX")" || return 1
-  curl -fsSL "$CLAUDE_CODE_INSTALLER_URL" -o "$claude_code_installer" || return 1
+  echo "Installing $app_name..."
+  installer="$(mktemp "${TMPDIR:-/tmp}/terrapod-$2-installer.XXXXXX")" || exit 1
+  trap 'rm -f "$installer"' EXIT
+  trap 'exit 1' HUP INT TERM
+  curl -fsSL "$installer_url" -o "$installer" || exit 1
 
-  # bash, not sh: the vendor script declares #!/bin/bash and uses [[ =~ ]],
-  # BASH_REMATCH, and $'...' quoting.
-  # </dev/null: the vendor script ends by running `claude install`, which has no
-  # unattended flag and can wait on a terminal UI. First-run apply runs in an
-  # interactive terminal, so an install that prompts would stall it.
-  bash "$claude_code_installer" </dev/null || return 1
-
-  [ -x "$CLAUDE_CODE_CANONICAL_EXECUTABLE" ]
-}
+  # Vendor scripts require Bash. Detach stdin so an installer prompt cannot
+  # stall an apply started in a terminal.
+  bash "$installer" </dev/null || exit 1
+  [ -x "$executable" ]
+)
 
 if ! install_ai_cli_bundle; then
   note_failed_install_warning_item "$TERRAPOD_HOMEBREW_BUNDLE_FAILURE_DETAIL"
 fi
-install_claude_code || note_failed_install_warning_item "Claude Code"
+install_vendor_cli "Claude Code" claude https://claude.ai/install.sh ||
+  note_failed_install_warning_item "Claude Code"
+# The Grok installer writes a startup file if it cannot see ~/.local/bin.
+# Terrapod's managed zsh setup already adds that directory to PATH.
+PATH="$HOME/.local/bin:$PATH" GROK_CHANNEL=stable \
+  install_vendor_cli "Grok Build TUI" grok https://x.ai/cli/unified/install.sh ||
+  note_failed_install_warning_item "Grok Build TUI"
 
 finish_install_warning_category "Failed: %s. Review the installer output and network access, then rerun tpod apply."
 {{ end }}

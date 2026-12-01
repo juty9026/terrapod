@@ -40,6 +40,9 @@ _Avoid_: core shell tools, mandatory AI tools, cross-profile AI tools
 The vendor-published install script at `https://claude.ai/install.sh` that owns Claude Code on the **macOS Terminal Profile**.
 _Avoid_: claude-code cask, Terrapod installer
 
+**Grok Build TUI**:
+The terminal interface invoked as `grok`, installed through the vendor's unified installer on the **macOS Terminal Profile**.
+
 **Optional Development Workspace**:
 The opt-in full development stack bundle for machines that need rich editor configuration, AI tools, and an integrated terminal workspace together.
 _Avoid_: core terminal multiplexer config, default dev layout, mandatory workspace
@@ -217,14 +220,15 @@ _Avoid_: primary docs, source README
 - The **Development Runtime Stack** includes Bun, Node.js 24, Python 3.13, and uv managed by the **Development Runtime Manager**.
 - pnpm belongs to the **Development Runtime Stack** through Node.js Corepack, not as a mise-managed tool.
 - Rich Neovim configuration belongs to the **Optional Editor Stack**, not the **Core Shell Stack**, and is opt-in for every machine profile.
-- Antigravity CLI, Claude Code, and Codex belong to the **Optional AI Tool Stack**, not the **Core Shell Stack**.
-- The **Optional AI Tool Stack** installs Homebrew casks `antigravity-cli` and `codex` and installs Claude Code through the **Claude Code Installer**, on the **macOS Terminal Profile** only.
+- Antigravity CLI, Claude Code, Codex, and Grok Build TUI belong to the **Optional AI Tool Stack** on the **macOS Terminal Profile**.
+- The **Optional AI Tool Stack** installs Homebrew casks `antigravity-cli` and `codex`, Claude Code through the **Claude Code Installer**, and Grok Build TUI through the vendor's unified installer.
 - The **Optional AI Tool Stack** is not applicable on the **VPS Shell Profile**. Terrapod Setup does not offer it there, the development **Preset** writes it disabled there, and `tpod status` and `tpod doctor` report it as not applicable rather than missing.
 - `Brewfile.ai-cli-tools.tmpl` is the canonical declaration for the **Optional AI Tool Stack**'s Homebrew packages and renders empty outside the **macOS Terminal Profile**.
 - The **Modern CLI Provider** installs the 20 mandatory formulae declared in `Brewfile` on both supported profiles and owns the two Optional AI Tool Stack casks on macOS when that stack is enabled.
 - The **Claude Code Installer** is the canonical provider for Claude Code; its canonical executable is `$HOME/.local/bin/claude`.
 - `tpod apply` runs the **Claude Code Installer** only when that canonical executable is absent. Claude Code's own updater owns version freshness, occupying the same place as the no-upgrade contract for Homebrew packages.
-- The **Optional AI Tool Stack** stays scoped to the **macOS Terminal Profile** even though Linux Homebrew installs the `antigravity-cli` and `codex` casks, which ship Linux builds, and the **Claude Code Installer** supports Linux; stack applicability is a profile decision, not a consequence of the package source.
+- The **Optional AI Tool Stack** stays scoped to the **macOS Terminal Profile** even though the two casks and both vendor installers support Linux.
+- `tpod apply` runs the Grok Build TUI installer only when `$HOME/.local/bin/grok` is absent. Users can update it with `grok update`.
 - The **VPS Shell Profile** installs Homebrew at `/home/linuxbrew/.linuxbrew` for every **Preset** on supported `x86_64` and `aarch64` systems.
 - The **VPS Shell Profile** supports one non-root management user with initial sudo access; it does not manage multi-user Homebrew prefix ownership.
 - The recommended **VPS Shell Profile** floor is 1 vCPU, 1 GiB RAM, and 3 GiB free disk, with 2 GiB RAM comfortable; the installer warns below 3 GiB but does not make this recommendation a hard gate.
@@ -273,7 +277,7 @@ _Avoid_: primary docs, source README
 - Mandatory stack warning markers such as Homebrew core, Ubuntu bootstrap, shell integrations, mise tools, and the GitHub CLI Extension Set are cleared only by successful reruns because their desired state cannot be disabled by optional settings.
 - Optional stack or app-group warning marker content may be cleared or reduced when the corresponding desired optional setting is disabled.
 - Terrapod install warnings are updated by both first-run installation and routine `tpod apply` because routine apply is the recovery path for previously failed installer categories.
-- Terrapod install warning categories include stable filename slugs for Homebrew core bundle (`homebrew-core`), Homebrew desktop app bundle (`homebrew-desktop-apps`), Ubuntu bootstrap (`ubuntu-bootstrap`), shell integrations (`shell-integrations`), mise runtime tools (`mise-tools`), optional AI CLI tools (`optional-ai-cli-tools`), Jetendard fonts (`jetendard-font`), Jetendard settings (`jetendard-settings`), the **GitHub CLI Extension Set** (`gh-extensions`), ego lite (`ego-lite`), Orca (`orca-ide`), Grok Bot (`grok-bot`), and opt-in app services (`headless-services`); best-effort UI nudges such as opening Karabiner do not need install warning markers.
+- Terrapod install warning categories include stable filename slugs for Homebrew core bundle (`homebrew-core`), Homebrew desktop app bundle (`homebrew-desktop-apps`), Ubuntu bootstrap (`ubuntu-bootstrap`), shell integrations (`shell-integrations`), mise runtime tools (`mise-tools`), optional AI CLI tools (`optional-ai-cli-tools`), Jetendard fonts (`jetendard-font`), Jetendard settings (`jetendard-settings`), the **GitHub CLI Extension Set** (`gh-extensions`), ego lite (`ego-lite`), Grok Build desktop app (`grok-build`), Orca (`orca-ide`), Grok Bot (`grok-bot`), and opt-in app services (`headless-services`). Best-effort UI nudges such as opening Karabiner need no install warning markers.
 - Terrapod install warning markers use shell-friendly key/value content with stable category, summary, guidance, and `updated_at` fields instead of free-form logs or captured stack traces.
 - Terrapod install warning marker values stay single-line so shell parsing remains predictable; longer human-readable explanations belong in `tpod doctor` output.
 - Terrapod install warning marker `updated_at` values use UTC ISO 8601 timestamps such as `2026-06-02T03:12:45Z`.
@@ -285,7 +289,7 @@ _Avoid_: primary docs, source README
 - Terrapod install warnings do not include a retained installer log; recovery guidance should direct users to rerun the relevant apply path for fresh command output.
 - Terrapod install warning marker path resolution, atomic write, timestamp creation, and clear behavior should be implemented through shared shell helper logic rather than duplicated independently in each installer script.
 - Source-side installer scripts and installed `tpod` commands should share the same Terrapod install warning marker contract even if the helper file placement is decided during implementation.
-- The optional AI CLI tools warning marker keeps one category for the **Optional AI Tool Stack** across both of its package sources but includes the failed tool names in its summary or guidance fields.
+- The optional AI CLI tools warning marker covers the Homebrew bundle and the vendor installers. It names failed tools in the summary or guidance.
 - The Homebrew desktop app warning marker keeps one category for the Homebrew packages of the **macOS Desktop App Stack** but includes failed cask names and, when available, their **macOS App Group** names in its summary or guidance fields.
 - The Homebrew core warning marker includes failed formula or cask names only when they can be identified reliably; otherwise it records the core bundle failure summary and points users to the visible installer output and rerun guidance.
 - Terrapod install warning marker detail should reflect reliable observations only; bulk installers may record bulk failure summaries when failed item names cannot be identified without brittle output parsing.
@@ -367,7 +371,8 @@ _Avoid_: primary docs, source README
 - The automation **macOS App Group** contains Hammerspoon and Karabiner-Elements.
 - The launcher **macOS App Group** contains Raycast and 1Password CLI.
 - The monitoring **macOS App Group** contains iStat Menus.
-- The development-apps **macOS App Group** contains Zed, Orca ADE, and OrbStack.
+- The development-apps **macOS App Group** contains Zed, Orca ADE, OrbStack, and the Grok Build desktop app.
+- The development-apps **macOS App Group** installs the Grok Build desktop app from its official macOS DMG. The **Optional AI Tool Stack** selects the TUI independently. See ADR 0029.
 - The development-apps **macOS App Group** installs Homebrew casks `zed` and `stablyai/orca/orca`.
 - The development-apps **macOS App Group** declares `stablyai/orca/orca` with `trusted: true` so Homebrew trusts only the Orca cask, not the entire `stablyai/orca` tap.
 - Disabling the development-apps **macOS App Group** does not revoke an existing Orca cask trust entry; Terrapod leaves Homebrew trust removal to an explicit user action.

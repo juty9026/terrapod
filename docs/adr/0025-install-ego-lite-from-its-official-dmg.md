@@ -5,10 +5,10 @@ official Homebrew cask, so `.chezmoiscripts/run_after_80-install-ego-lite.sh.tmp
 installs it from the architecture-appropriate official macOS DMG. Google Chrome
 stays a Homebrew cask, and `enableMacosAppGroupBrowsers` selects both apps.
 
-This is a narrow exception to ADR 0001's Homebrew ownership of macOS GUI apps,
-for ego lite alone. It does not make direct DMG installation an approved package
-source for other desktop apps, and the step stays a single script rather than a
-general DMG installer.
+This decision grants ego lite an exception to ADR 0001's Homebrew ownership
+of macOS GUI apps.
+[ADR 0029](0029-install-grok-build-from-its-official-downloads.md) adds a
+second approved desktop app and shares the DMG installation steps.
 
 The step runs only while no `ego lite.app` with the bundle ID
 `com.citrolabs.ego.lite` exists in `/Applications` or `~/Applications`. It never
@@ -39,8 +39,7 @@ the first launch owns onboarding and data import.
   apply continues.
   A later apply retries a missing app and clears the warning. Disabling the group
   clears it too. The script exits 1 only when the warning cannot be recorded.
-- The script runs last among the chezmoi scripts, so even that failure comes
-  after every other declared step.
+- The hook runs after the macOS Homebrew bundle and settings hooks.
 - The DMG URLs are the rolling latest-release addresses from the vendor's
   installer. A new upstream release changes what a fresh install receives, and
   a vendor address change appears as a recorded download failure.

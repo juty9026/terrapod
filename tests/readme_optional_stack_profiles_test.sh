@@ -111,12 +111,12 @@ assert_file_contains "$readme" '| `enableEditorStack` | `false` |' \
   "README documents enableEditorStack default"
 assert_file_contains "$readme" '| `enableAiCliTools` | `false` |' \
   "README documents enableAiCliTools default"
-assert_key_row_contains '`enableAiCliTools`' 'Antigravity CLI, Claude Code, and Codex' \
-  "README documents the new Optional AI Tool Stack membership"
+assert_key_row_contains '`enableAiCliTools`' 'Antigravity CLI, Claude Code, Codex, and Grok Build TUI' \
+  "README documents the Optional AI Tool Stack membership"
 assert_key_row_contains '`enableAiCliTools`' 'Homebrew casks `antigravity-cli` and `codex`' \
   "README documents Homebrew-owned Optional AI Tool Stack members"
-assert_key_row_contains '`enableAiCliTools`' 'Claude Code through its official installer' \
-  "README documents the vendor-installed Optional AI Tool Stack member"
+assert_key_row_contains '`enableAiCliTools`' 'Claude Code and Grok Build TUI use their official installers' \
+  "README documents the vendor-installed Optional AI Tool Stack members"
 assert_file_contains "$readme" '| `enableDevelopmentWorkspace` | `false` |' \
   "README documents enableDevelopmentWorkspace default"
 assert_file_contains "$readme" '| `profile` |' \
@@ -185,6 +185,8 @@ assert_file_contains "$readme" 'When installing Orca, Terrapod trusts only the f
 
 assert_key_row_contains '`enableMacosAppGroupMobileDev`' 'mobile-dev' \
   "README documents mobile-dev group on its option row"
+assert_key_row_contains '`enableMacosAppGroupDevelopmentApps`' 'the Grok Build desktop app' \
+  "README documents Grok Build in the development-apps group"
 assert_key_row_contains '`enableMacosAppGroupMobileDev`' 'Android Studio' \
   "README documents Android Studio on the mobile-dev option row"
 assert_key_row_contains '`enableMacosAppGroupMobileDev`' 'mobile-dev-inc/tap/maestro' \
@@ -277,11 +279,11 @@ assert_ubuntu_setup_not_contains 'Optional AI Tool Stack casks through Homebrew'
   "README does not promise Optional AI Tool Stack casks on Ubuntu"
 assert_ubuntu_setup_contains 'The Optional AI Tool Stack is also macOS-only' \
   "README explains the Optional AI Tool Stack is macOS-only"
-assert_ubuntu_setup_contains 'The Optional AI Tool Stack is also macOS-only, as a profile decision rather' \
-  "README attributes the stack's macOS scope to a profile decision, not its package sources"
+assert_ubuntu_setup_contains 'The Optional AI Tool Stack is also macOS-only by profile policy' \
+  "README attributes the stack's macOS scope to profile policy"
 assert_file_not_contains "$readme" 'Homebrew on Linux does not install' \
   "README does not claim Linux Homebrew cannot install casks"
-assert_key_row_contains '`enableAiCliTools`' 'ignored on the VPS Shell Profile' \
+assert_key_row_contains '`enableAiCliTools`' 'The VPS Shell Profile ignores this setting' \
   "README documents that enableAiCliTools is ignored on the VPS Shell Profile"
 assert_file_contains "$readme" 'When `enableDevelopmentWorkspace` is `true`' \
   "README documents enableDevelopmentWorkspace behavior"
@@ -331,8 +333,10 @@ assert_file_contains "$readme" 'Opting out of an optional stack excludes its fil
   "README documents non-destructive optional stack opt-out"
 assert_file_contains "$readme" 'brew upgrade --cask codex antigravity-cli' \
   "README documents targeted AI CLI upgrades"
-assert_file_contains "$readme" 'Claude Code updates itself and is not part of that command.' \
+assert_file_contains "$readme" 'Claude Code updates itself.' \
   "README documents who owns Claude Code freshness"
+assert_file_contains "$readme" 'Run `grok update` to update the Grok Build TUI.' \
+  "README documents the vendor command for Grok Build TUI upgrades"
 assert_file_contains "$readme" '`enableMacosAppGroupAiApps` is restored as the opt-in ai-apps key.' \
   "README documents restored ai-apps key behavior"
 assert_file_contains "$readme" 'If another executable is selected first, Terrapod' \

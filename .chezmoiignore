@@ -41,10 +41,12 @@ tests/**
 .chezmoiscripts/65-install-jetendard-font.sh
 .chezmoiscripts/70-apply-jetendard-settings.sh
 .chezmoiscripts/80-install-ego-lite.sh
+.chezmoiscripts/81-install-grok-build.sh
 .local/lib/terrapod/jetendard-font
 .local/lib/terrapod/jetendard-font-install.sh
 .local/lib/terrapod/jetendard-font-status.sh
 .local/lib/terrapod/jetendard-settings
+.local/lib/terrapod/vendor-dmg-install.sh
 .config/ghostty
 .config/ghostty/**
 .config/karabiner

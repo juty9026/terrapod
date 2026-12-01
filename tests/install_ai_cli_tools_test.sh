@@ -8,6 +8,8 @@ make_tmp_dir
 . "$repo_root/tests/lib/chezmoi-test-support.sh"
 ai_cli_tools_installer="$(render_template "$ai_cli_tools_data" ".chezmoiscripts/run_before_60-install-ai-cli-tools.sh.tmpl")"
 macos_ai_cli_tools_installer="$(render_template "$macos_ai_cli_tools_data" ".chezmoiscripts/run_before_60-install-ai-cli-tools.sh.tmpl")"
+macos_workspace_ai_installer="$(render_template "$macos_development_workspace_data" ".chezmoiscripts/run_before_60-install-ai-cli-tools.sh.tmpl")"
+macos_disabled_ai_installer="$(render_template "$macos_data" ".chezmoiscripts/run_before_60-install-ai-cli-tools.sh.tmpl")"
 development_workspace_ai_installer="$(render_template "$development_workspace_data" ".chezmoiscripts/run_before_60-install-ai-cli-tools.sh.tmpl")"
 disabled_ai_cli_tools_cleanup="$(render_template "$ubuntu_data" ".chezmoiscripts/run_before_60-install-ai-cli-tools.sh.tmpl")"
 ai_cli_tools_brewfile="$(render_template "$ai_cli_tools_data" "Brewfile.ai-cli-tools.tmpl")"
@@ -27,6 +29,7 @@ for rendered_brewfile in "$macos_ai_cli_tools_brewfile" "$macos_development_work
   assert_contains "$rendered_brewfile" 'cask "antigravity-cli"' "Optional AI Tool Stack declares Antigravity CLI cask"
   assert_contains "$rendered_brewfile" 'cask "codex"' "Optional AI Tool Stack declares Codex CLI cask"
   assert_not_contains "$rendered_brewfile" 'cask "claude-code"' "Optional AI Tool Stack no longer declares a Claude Code cask"
+  assert_not_contains "$rendered_brewfile" 'cask "grok-build"' "Optional AI Tool Stack uses the Grok Build vendor installer"
 done
 assert_equals "$disabled_ai_cli_tools_brewfile" "" "disabled Optional AI Tool Stack renders no Homebrew casks"
 assert_equals "$ai_cli_tools_brewfile" "" "Ubuntu Optional AI Tool Stack renders no Homebrew casks"
@@ -91,36 +94,53 @@ write_ai_brew_stub() {
     'esac'
 }
 
-write_claude_installer_stubs() {
+write_vendor_cli_stubs() {
   stub_dir="$1"
   write_stub "$stub_dir/curl" \
-    'log="${CLAUDE_INSTALLER_LOG:-/dev/null}"' \
+    'case "$2" in' \
+    '  https://claude.ai/install.sh)' \
+    '    command=claude log="${CLAUDE_INSTALLER_LOG:-/dev/null}" failure="${CLAUDE_INSTALLER_CURL_FAIL:-0}" ;;' \
+    '  https://x.ai/cli/unified/install.sh)' \
+    '    command=grok log="${GROK_INSTALLER_LOG:-/dev/null}" failure="${GROK_INSTALLER_CURL_FAIL:-0}" ;;' \
+    '  *) exit 64 ;;' \
+    'esac' \
     'printf "%s\n" "curl args:$*" >>"$log"' \
-    '[ "${CLAUDE_INSTALLER_CURL_FAIL:-0}" = "0" ] || exit 4' \
+    '[ "$failure" = 0 ] || exit 4' \
     'output=' \
     'while [ "$#" -gt 0 ]; do' \
     '  if [ "$1" = "-o" ]; then output="$2"; shift 2; else shift; fi' \
     'done' \
     '[ -n "$output" ] || exit 2' \
-    'printf "%s\n" "#!/bin/bash" "exit 0" >"$output"'
+    'printf "%s\n" "$command" >"$output"'
   write_stub "$stub_dir/bash" \
-    'log="${CLAUDE_INSTALLER_LOG:-/dev/null}"' \
+    'command="$(cat "$1")"' \
+    'case "$command" in' \
+    '  claude)' \
+    '    log="${CLAUDE_INSTALLER_LOG:-/dev/null}" failure="${CLAUDE_INSTALLER_FAIL:-0}" skip_binary="${CLAUDE_INSTALLER_SKIP_BINARY:-0}" ;;' \
+    '  grok)' \
+    '    log="${GROK_INSTALLER_LOG:-/dev/null}" failure="${GROK_INSTALLER_FAIL:-0}" skip_binary="${GROK_INSTALLER_SKIP_BINARY:-0}"' \
+    '    [ "$GROK_CHANNEL" = stable ] || exit 65' \
+    '    case ":$PATH:" in *":$HOME/.local/bin:"*) ;; *) exit 66 ;; esac' \
+    '    ;;' \
+    '  *) exit 64 ;;' \
+    'esac' \
+    'if read -r input; then exit 67; fi' \
     'printf "%s\n" "bash args:$*" >>"$log"' \
-    '[ "${CLAUDE_INSTALLER_FAIL:-0}" = "0" ] || exit 3' \
-    'if [ "${CLAUDE_INSTALLER_SKIP_BINARY:-0}" != "0" ]; then' \
+    '[ "$failure" = 0 ] || exit 3' \
+    'if [ "$skip_binary" != 0 ]; then' \
     '  printf "%s\n" "bash skipped binary" >>"$log"' \
     '  exit 0' \
     'fi' \
     'mkdir -p "$HOME/.local/bin"' \
-    'printf "%s\n" "#!/bin/sh" "exit 0" >"$HOME/.local/bin/claude"' \
-    'chmod +x "$HOME/.local/bin/claude"'
+    'printf "%s\n" "#!/bin/sh" "exit 0" >"$HOME/.local/bin/$command"' \
+    'chmod +x "$HOME/.local/bin/$command"'
 }
 
 macos_ai_brew_bin="$macos_ai_prefix/bin"
 mkdir -p "$macos_ai_brew_bin"
 write_ai_brew_stub "$macos_ai_brew_bin/brew"
 write_stub "$macos_ai_brew_bin/uname" 'printf "%s\n" "${AI_UNAME_ARCH:-arm64}"'
-write_claude_installer_stubs "$macos_ai_brew_bin"
+write_vendor_cli_stubs "$macos_ai_brew_bin"
 
 run_macos_ai_arch_case() {
   arch="$1"
@@ -177,8 +197,12 @@ assert_contains "$macos_ai_cli_tools_installer" "https://claude.ai/install.sh" \
   "macOS Optional AI Tool Stack renders the Claude Code installer URL"
 assert_not_contains "$ai_cli_tools_installer" "https://claude.ai/install.sh" \
   "Ubuntu Optional AI Tool Stack renders no Claude Code installer URL"
-assert_contains "$macos_ai_cli_tools_installer" 'bash "$claude_code_installer" </dev/null' \
-  "Claude Code installer runs under bash with stdin detached"
+assert_contains "$macos_workspace_ai_installer" "https://x.ai/cli/unified/install.sh" \
+  "macOS Optional Development Workspace includes the stable Grok Build TUI installer"
+for disabled_installer in "$macos_disabled_ai_installer" "$ai_cli_tools_installer" "$development_workspace_ai_installer"; do
+  assert_not_contains "$disabled_installer" "https://x.ai/cli/unified/install.sh" \
+    "disabled or inapplicable Optional AI Tool Stack omits the Grok Build TUI installer"
+done
 
 # The installer finds brew only through its standard prefix, so the fake lives
 # there: a Homebrew run would reach it and leave a log.
@@ -411,6 +435,48 @@ fi
 assert_contains "$(cat "$claude_bundle_failure_marker")" "antigravity-cli, codex" \
   "a Homebrew bundle failure names observed tools in its marker"
 
+grok_case_home="$tmp_dir/grok-home"
+grok_case_state="$tmp_dir/grok-state"
+grok_case_brew_log="$tmp_dir/grok-brew.log"
+grok_case_installer_log="$tmp_dir/grok-installer.log"
+grok_case_marker="$grok_case_state/terrapod/install-warnings/optional-ai-cli-tools"
+mkdir -p "$grok_case_home"
+
+run_grok_case() {
+  grok_status=0
+  printf '%s\n' 'installer must not read this input' |
+    env HOME="$grok_case_home" XDG_STATE_HOME="$grok_case_state" AI_UNAME_ARCH=arm64 \
+      AI_BREW_BIN="$macos_ai_brew_bin" AI_BREW_LOG="$grok_case_brew_log" AI_BREW_FAIL=0 \
+      GROK_CHANNEL=alpha GROK_INSTALLER_LOG="$grok_case_installer_log" \
+      PATH="$macos_ai_brew_bin:/usr/bin:/bin" "$@" \
+      sh "$macos_ai_cli_tools_installer_script" >"$tmp_dir/grok-output" 2>&1 || grok_status=$?
+}
+
+run_grok_case GROK_INSTALLER_CURL_FAIL=1
+assert_status "$grok_status" 0 "a Grok installer download failure lets apply continue"
+assert_file_contains "$grok_case_marker" "Grok Build TUI" "a Grok installer failure names the TUI"
+assert_file_not_contains "$grok_case_installer_log" "bash args:" "a failed Grok download never runs the installer"
+[ -x "$grok_case_home/.local/bin/claude" ] || fail "a Grok download failure should leave Claude Code available"
+pass "a Grok download failure leaves Claude Code available"
+
+run_grok_case GROK_INSTALLER_SKIP_BINARY=1
+assert_status "$grok_status" 0 "a missing grok executable lets apply continue"
+assert_file_contains "$grok_case_marker" "Grok Build TUI" "a missing grok executable leaves the TUI warning"
+assert_file_contains "$grok_case_installer_log" "bash args:" \
+  "the Grok installer receives stable channel, managed PATH, and detached stdin"
+
+run_grok_case
+assert_status "$grok_status" 0 "a Grok installer retry succeeds"
+[ -x "$grok_case_home/.local/bin/grok" ] || fail "a successful retry should install the canonical grok executable"
+pass "a successful retry installs the canonical grok executable"
+[ ! -e "$grok_case_marker" ] || fail "a successful retry should clear the Optional AI Tool Stack warning"
+pass "a successful retry clears the Optional AI Tool Stack warning"
+
+: >"$grok_case_installer_log"
+run_grok_case
+assert_status "$grok_status" 0 "an installed Grok Build TUI leaves apply successful"
+assert_equals "$(cat "$grok_case_installer_log")" "" "a canonical grok executable skips the vendor installer"
+
 ai_item_brew_bin="$tmp_dir/ai-item-prefix/bin"
 ai_item_home="$tmp_dir/ai-item-home"
 ai_item_state="$tmp_dir/ai-item-state"
@@ -429,7 +495,7 @@ write_stub "$ai_item_brew_bin/brew" \
   '    ;;' \
   '  *) exit 64 ;;' \
   'esac'
-write_claude_installer_stubs "$ai_item_brew_bin"
+write_vendor_cli_stubs "$ai_item_brew_bin"
 render_template_with_homebrew_prefix_provider \
   "$macos_ai_cli_tools_data" \
   '.chezmoiscripts/run_before_60-install-ai-cli-tools.sh.tmpl' \

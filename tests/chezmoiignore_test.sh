@@ -140,10 +140,12 @@ macos_only_entries="
 .chezmoiscripts/run_onchange_after_50-open-karabiner-if-needed.sh.tmpl
 .chezmoiscripts/run_after_65-install-jetendard-font.sh.tmpl
 .chezmoiscripts/run_after_80-install-ego-lite.sh.tmpl
+.chezmoiscripts/run_after_81-install-grok-build.sh.tmpl
 dot_local/lib/terrapod/executable_jetendard-font
 dot_local/lib/terrapod/executable_jetendard-settings
 dot_local/lib/terrapod/jetendard-font-install.sh
 dot_local/lib/terrapod/jetendard-font-status.sh
+dot_local/lib/terrapod/vendor-dmg-install.sh
 dot_config/ghostty
 dot_config/private_karabiner
 dot_hammerspoon
