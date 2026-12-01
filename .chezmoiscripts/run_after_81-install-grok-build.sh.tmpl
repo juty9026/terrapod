@@ -1,0 +1,29 @@
+{{ if eq .chezmoi.os "darwin" -}}
+#!/bin/sh
+set -eu
+
+{{ include "dot_local/lib/terrapod/install-warnings.sh" }}
+
+{{ include "dot_local/lib/terrapod/install-warning-script.sh" }}
+
+declare_install_warning_category grok-build "Grok Build desktop app install needs attention"
+
+{{ if not (default false (get . "enableMacosAppGroupDevelopmentApps")) }}
+finish_install_warning_category
+{{ else }}
+{{ include "dot_local/lib/terrapod/homebrew-paths.sh" }}
+
+{{ include "dot_local/lib/terrapod/vendor-dmg-install.sh" }}
+
+trap 'vendor_dmg_cleanup || true' EXIT
+trap 'exit 1' HUP INT TERM
+
+vendor_dmg_install "Grok Build" grok-build "Grok Build.app" com.todesktop.230313mzl4w4u92 \
+  https://api2.cursor.sh/updates/download/golden/darwin-arm64/cursor/latest \
+  https://api2.cursor.sh/updates/download/golden/darwin-x64/cursor/latest ||
+  note_failed_install_warning_item "Grok Build ($vendor_dmg_install_step)"
+vendor_dmg_cleanup || note_failed_install_warning_item "Grok Build DMG cleanup"
+
+finish_install_warning_category "Failed: %s. Review the installer output, then rerun tpod apply."
+{{ end }}
+{{- end }}

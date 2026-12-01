@@ -43,6 +43,7 @@ terrapod_install_warning_categories() {
     jetendard-settings \
     gh-extensions \
     ego-lite \
+    grok-build \
     orca-ide \
     grok-bot \
     headless-services

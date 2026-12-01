@@ -786,7 +786,7 @@ pass "install warning markers honor XDG_STATE_HOME"
 marker_categories="$(
   sh -c '. "$1"; terrapod_install_warning_categories' sh "$install_warnings_lib"
 )"
-expected_marker_categories="$(printf '%s\n' homebrew-core homebrew-desktop-apps ubuntu-bootstrap shell-integrations mise-tools optional-ai-cli-tools jetendard-font jetendard-settings gh-extensions ego-lite orca-ide grok-bot headless-services)"
+expected_marker_categories="$(printf '%s\n' homebrew-core homebrew-desktop-apps ubuntu-bootstrap shell-integrations mise-tools optional-ai-cli-tools jetendard-font jetendard-settings gh-extensions ego-lite grok-build orca-ide grok-bot headless-services)"
 
 if [ "$marker_categories" != "$expected_marker_categories" ]; then
   printf '%s\n' "expected marker categories:" >&2
@@ -1483,7 +1483,7 @@ assert_contains "$setup_output_text" "  Installs Ghostty, D2Coding, Hack Nerd Fo
 assert_contains "$setup_output_text" "automation" "gum setup leads automation App Group prompt with the group name"
 assert_contains "$setup_output_text" "  Installs Hammerspoon, Karabiner-Elements, and Scroll Reverser." "gum setup describes automation under its group name"
 assert_contains "$setup_output_text" "development-apps" "gum setup leads development-apps App Group prompt with the group name"
-assert_contains "$setup_output_text" "  Installs Zed, Orca ADE, and OrbStack." "gum setup lists Zed, Orca ADE, and OrbStack in the development-apps App Group"
+assert_contains "$setup_output_text" "  Installs Zed, Orca ADE, OrbStack, and the Grok Build desktop app." "gum setup lists Zed, Orca ADE, OrbStack, and the Grok Build desktop app in the development-apps App Group"
 assert_contains "$setup_output_text" "  Trusts only the fully-qualified stablyai/orca/orca cask, not the entire stablyai/orca tap." "gum setup discloses Orca's cask-specific trust boundary"
 assert_contains "$setup_output_text" "  Installs Android Studio and Maestro." "gum setup lists Android Studio and Maestro in the mobile-dev App Group"
 assert_contains "$setup_output_text" "  Sets ANDROID_HOME and JAVA_HOME for Android builds." "gum setup discloses that the mobile-dev App Group changes the shell environment"
@@ -1948,13 +1948,13 @@ assert_contains "$macos_status_output" "Profile: macOS Terminal Profile" "Terrap
 assert_contains "$macos_status_output" "Config: $status_config (present)" "Terrapod status reports explicit config path"
 assert_contains "$macos_status_output" "Optional Editor Stack         : enabled (rich Neovim configuration)" "Terrapod status reports enabled Optional Editor Stack state"
 assert_contains "$macos_status_output" "GitHub CLI Extension Set      : missing (missing extensions: github/gh-stack)" "Terrapod status reports a missing GitHub CLI Extension Set member"
-assert_contains "$macos_status_output" "Optional AI Tool Stack        : enabled (Antigravity CLI, Claude Code, and Codex)" "Terrapod status reports enabled Optional AI Tool Stack tool state"
+assert_contains "$macos_status_output" "Optional AI Tool Stack        : enabled (Antigravity CLI, Claude Code, Codex, and Grok Build TUI)" "Terrapod status reports enabled Optional AI Tool Stack tool state"
 assert_contains "$macos_status_output" "Optional Development Workspace: enabled (development Zellij layouts)" "Terrapod status reports enabled Optional Development Workspace state"
 assert_contains "$macos_status_output" "terminal-apps                 : enabled (Ghostty, D2Coding, Hack Nerd Font, JetBrains Mono Nerd Font, and Noto Sans CJK KR)" "Terrapod status reports enabled terminal-apps macOS App Group with its terminal fonts"
 assert_contains "$macos_status_output" "automation                    : enabled (Hammerspoon, Karabiner-Elements, and Scroll Reverser)" "Terrapod status reports enabled automation macOS App Group"
 assert_contains "$macos_status_output" "launcher                      : enabled (Raycast and 1Password CLI)" "Terrapod status reports enabled launcher macOS App Group"
 assert_contains "$macos_status_output" "monitoring                    : disabled" "Terrapod status reports disabled monitoring macOS App Group"
-assert_contains "$macos_status_output" "development-apps              : enabled (Zed, Orca ADE, and OrbStack)" "Terrapod status lists Zed, Orca ADE, and OrbStack in the enabled development-apps App Group"
+assert_contains "$macos_status_output" "development-apps              : enabled (Zed, Orca ADE, OrbStack, and the Grok Build desktop app)" "Terrapod status lists Zed, Orca ADE, OrbStack, and the Grok Build desktop app in the enabled development-apps App Group"
 assert_contains "$macos_status_output" "ai-apps                       : enabled (Claude, ChatGPT (including Codex), Gemini, and Grok Bot)" "Terrapod status honors the restored true ai-apps selection"
 assert_contains "$macos_status_output" "mobile-dev                    : enabled (Android Studio and Maestro)" "Terrapod status lists Android Studio and Maestro in the enabled mobile-dev App Group"
 assert_not_contains "$macos_status_output" "chezmoi                       : available" "declared chezmoi availability belongs only to executable selection"
@@ -2014,7 +2014,7 @@ assert_has_ansi_escape "$tty_macos_status_output" "TTY Terrapod status with conf
 assert_not_contains_colored_phrase "$tty_macos_status_output" "Profile: macOS Terminal Profile" "TTY Terrapod status keeps profile value out of the section style"
 assert_not_contains_colored_phrase "$tty_macos_status_output" "Config: $status_config" "TTY Terrapod status keeps config path neutral"
 assert_not_contains_colored_phrase "$tty_macos_status_output" "Optional Editor Stack         : enabled (rich Neovim configuration)" "TTY Terrapod status does not color optional-stack detail as one phrase"
-assert_not_contains_colored_phrase "$tty_macos_status_output" "Optional AI Tool Stack        : enabled (Antigravity CLI, Claude Code, and Codex)" "TTY Terrapod status does not color optional-stack tool list as one phrase"
+assert_not_contains_colored_phrase "$tty_macos_status_output" "Optional AI Tool Stack        : enabled (Antigravity CLI, Claude Code, Codex, and Grok Build TUI)" "TTY Terrapod status does not color optional-stack tool list as one phrase"
 assert_not_contains_colored_phrase "$tty_macos_status_output" "brew                          : available" "TTY Terrapod status does not color tool names with state words"
 
 status_dotted_config="$tmp_dir/status-dotted.toml"
@@ -2031,9 +2031,9 @@ dotted_status_output="$(
 )"
 
 assert_contains "$dotted_status_output" "Optional Editor Stack         : enabled (rich Neovim configuration)" "Terrapod status reads root dotted data keys for effective editor stack state"
-assert_contains "$dotted_status_output" "Optional AI Tool Stack        : enabled (Antigravity CLI, Claude Code, and Codex)" "Terrapod status reads root dotted data keys for effective AI stack state"
+assert_contains "$dotted_status_output" "Optional AI Tool Stack        : enabled (Antigravity CLI, Claude Code, Codex, and Grok Build TUI)" "Terrapod status reads root dotted data keys for effective AI stack state"
 assert_contains "$dotted_status_output" "terminal-apps                 : enabled (Ghostty, D2Coding, Hack Nerd Font, JetBrains Mono Nerd Font, and Noto Sans CJK KR)" "Terrapod status reads root dotted data keys for the terminal-apps App Group with its terminal fonts"
-assert_contains "$dotted_status_output" "development-apps              : enabled (Zed, Orca ADE, and OrbStack)" "Terrapod status reads root dotted data keys for Zed, Orca ADE, and OrbStack in development-apps"
+assert_contains "$dotted_status_output" "development-apps              : enabled (Zed, Orca ADE, OrbStack, and the Grok Build desktop app)" "Terrapod status reads root dotted data keys for Zed, Orca ADE, OrbStack, and the Grok Build desktop app in development-apps"
 assert_contains "$dotted_status_output" "mobile-dev                    : enabled (Android Studio and Maestro)" "Terrapod status reads root dotted data keys for the mobile-dev App Group"
 assert_contains "$dotted_status_output" "Warnings: none" "Terrapod status has no warnings for root dotted data keys when tools are present"
 
@@ -2487,7 +2487,7 @@ macos_workspace_status_output="$(
 )"
 
 assert_contains "$macos_workspace_status_output" "Optional Editor Stack         : enabled (rich Neovim configuration)" "macOS Terrapod status treats Optional Development Workspace as enabling Optional Editor Stack"
-assert_contains "$macos_workspace_status_output" "Optional AI Tool Stack        : enabled (Antigravity CLI, Claude Code, and Codex)" "macOS Terrapod status treats Optional Development Workspace as enabling Optional AI Tool Stack"
+assert_contains "$macos_workspace_status_output" "Optional AI Tool Stack        : enabled (Antigravity CLI, Claude Code, Codex, and Grok Build TUI)" "macOS Terrapod status treats Optional Development Workspace as enabling Optional AI Tool Stack"
 
 status_unsupported_os_release="$tmp_dir/status-unsupported-os-release"
 write_os_release "$status_unsupported_os_release" debian 12 "Debian GNU/Linux 12"

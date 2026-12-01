@@ -16,6 +16,7 @@ inlined_warning_scripts="
 .chezmoiscripts/run_after_20-install-mise-tools.sh.tmpl
 .chezmoiscripts/run_after_70-apply-jetendard-settings.sh.tmpl
 .chezmoiscripts/run_after_80-install-ego-lite.sh.tmpl
+.chezmoiscripts/run_after_81-install-grok-build.sh.tmpl
 .chezmoiscripts/run_after_85-install-orca-ide.sh.tmpl
 .chezmoiscripts/run_after_86-install-grok-bot.sh.tmpl
 .chezmoiscripts/run_after_87-headless-services.sh.tmpl

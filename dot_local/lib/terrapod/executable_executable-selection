@@ -247,7 +247,8 @@ optional_records() {
     printf '%s\n' \
       "homebrew-cask|antigravity-cli|agy" \
       "claude-installer|claude-code|claude" \
-      "homebrew-cask|codex|codex"
+      "homebrew-cask|codex|codex" \
+      "grok-build-installer|grok-build|grok"
   fi
 
   if [ "$profile" = macos-terminal ] && [ "$launcher_enabled" = true ]; then
@@ -325,8 +326,8 @@ provider_has_package() {
     homebrew-cask)
       line_list_contains "$homebrew_casks" "$package"
       ;;
-    claude-installer)
-      [ -x "$HOME/.local/bin/claude" ]
+    claude-installer|grok-build-installer)
+      any_candidate_installed "$3"
       ;;
     mise)
       [ -x "$mise_executable" ] &&
@@ -343,6 +344,7 @@ provider_label() {
     homebrew-formula) printf '%s\n' Homebrew ;;
     homebrew-cask) printf '%s\n' "Homebrew Cask" ;;
     claude-installer) printf '%s\n' "the Claude Code installer" ;;
+    grok-build-installer) printf '%s\n' "the Grok Build TUI installer" ;;
     mise) printf '%s\n' mise ;;
   esac
 }
@@ -367,7 +369,7 @@ canonical_candidates() {
       [ -n "$homebrew_prefix" ] || return 1
       printf '%s/bin/%s\n' "$homebrew_prefix" "$command"
       ;;
-    claude-installer)
+    claude-installer|grok-build-installer)
       printf '%s/.local/bin/%s\n' "$HOME" "$command"
       ;;
     mise)
@@ -698,7 +700,7 @@ while IFS='|' read -r provider package command; do
   candidates="$(canonical_candidates "$provider" "$command" 2>/dev/null || true)"
   representative="$(first_candidate "$candidates")"
 
-  if ! provider_has_package "$provider" "$package"; then
+  if ! provider_has_package "$provider" "$package" "$candidates"; then
     print_failure "$package is not installed through $(provider_label "$provider")"
     failure_found=1
     issue_found=1

@@ -33,6 +33,7 @@ done
 printf '%s\n' antigravity-cli codex 1password-cli >"$tmp_dir/casks"
 mkdir -p "$home_dir/.local/bin"
 write_executable "$home_dir/.local/bin/claude"
+write_executable "$home_dir/.local/bin/grok"
 for command in bun node python3 uv; do
   write_executable "$runtime_bin/$command"
   printf '%s/%s\n' "$runtime_bin" "$command" >"$which_dir/$command"
@@ -93,6 +94,24 @@ run_selection() {
 canonical_output="$(run_selection "$prefix/bin" doctor)"
 assert_contains "$canonical_output" 'Canonical executable selection: ready' \
   'live provider commands accept canonical formulae, casks, and runtimes'
+
+write_executable "$prefix/bin/grok"
+managed_path="$prefix/bin:$managed_path"
+shadowed_grok="$(run_selection "$prefix/bin" doctor)"
+assert_contains "$shadowed_grok" "advisory - grok-build resolves to $prefix/bin/grok" \
+  'doctor reports a PATH collision with the Grok Build TUI'
+assert_contains "$shadowed_grok" "canonical: $home_dir/.local/bin/grok" \
+  'the Grok Build TUI advisory names the vendor executable'
+
+mv "$home_dir/.local/bin/grok" "$tmp_dir/vendor-grok"
+missing_grok_status=0
+missing_grok="$(run_selection "$prefix/bin" doctor)" || missing_grok_status=$?
+assert_status "$missing_grok_status" 1 'doctor fails when the canonical Grok Build TUI is missing'
+assert_contains "$missing_grok" 'grok-build is not installed through the Grok Build TUI installer' \
+  'another grok executable does not satisfy the vendor declaration'
+mv "$tmp_dir/vendor-grok" "$home_dir/.local/bin/grok"
+rm "$prefix/bin/grok"
+managed_path="${managed_path#*:}"
 
 set +e
 other_brew_output="$(run_selection "$ambient:$prefix/bin" doctor)"
