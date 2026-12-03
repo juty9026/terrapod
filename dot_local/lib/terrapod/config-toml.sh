@@ -86,7 +86,7 @@ enableMacosAppGroupDevelopmentApps|macos-app-group|development-apps|macos-termin
 enableMacosAppGroupMobileDev|macos-app-group|mobile-dev|macos-terminal|workstation|Android Studio and Maestro
 enableMacosAppGroupBrowsers|macos-app-group|browsers|macos-terminal|workstation|ego lite and Google Chrome
 enableMacosAppGroupAiApps|macos-app-group|ai-apps|macos-terminal|workstation|Claude, ChatGPT (including Codex), Gemini, and Grok Bot
-enableColimaDockerHost|shell-environment|Colima Docker Host Selection|macos-terminal||DOCKER_HOST for the default Colima profile; no runtime installation or startup
+enableColimaDockerHost|shell-environment|Colima Docker Host Selection|macos-terminal||Installs Colima, adds the Docker CLI if missing, and sets DOCKER_HOST for the default Colima profile|Colima installation and DOCKER_HOST for the default Colima profile
 ROWS
 }
 

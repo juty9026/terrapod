@@ -377,7 +377,7 @@ Optional stack profiles and macOS App Group settings are disabled by default.
 | `enableMacosAppGroupMobileDev` | `false` | Installs the mobile-dev macOS App Group: Android Studio and Maestro (`mobile-dev-inc/tap/maestro`). It also sets `ANDROID_HOME` and `JAVA_HOME`. |
 | `enableMacosAppGroupBrowsers` | `false` | Installs the browsers macOS App Group: ego lite and Google Chrome. |
 | `enableMacosAppGroupAiApps` | `false` | Installs the ai-apps macOS App Group: Claude, ChatGPT including Codex, Gemini, and Grok Bot. Gemini is installed only on Apple Silicon with macOS 15 or later. |
-| `enableColimaDockerHost` | `false` | Exports `DOCKER_HOST` for the default Colima profile on the macOS Terminal Profile, without installing or starting Colima. |
+| `enableColimaDockerHost` | `false` | Installs Colima on macOS and adds the Docker CLI if missing. Sets `DOCKER_HOST` for the default Colima profile. |
 
 When `enableDevelopmentWorkspace` is `true`, it enables both the Optional Editor Stack and Optional AI Tool Stack
 even when `enableEditorStack` or `enableAiCliTools` are recorded as false. On the VPS Shell Profile the Optional
@@ -405,9 +405,13 @@ vendor installer that appends it needs no machine-local override.
 
 ### Colima Docker Host Selection
 
-`enableColimaDockerHost` is `false` in every Preset and independent of development-apps and the Optional Development Workspace. On macOS, run `tpod setup`, enable **Colima Docker Host Selection**, then run `tpod apply` and start a new zsh. Existing configs missing this key need explicit setup or configure to become complete. `tpod configure <Preset>` resets it to `false`; the VPS Shell Profile stores `false` without offering the question.
+`enableColimaDockerHost` is `false` in every Preset. When you select `development-apps` in `tpod setup`, leave **Colima Docker Host Selection** disabled to use OrbStack for Docker. To use Colima, enable the setting and run `tpod apply`. Apply installs Colima through Homebrew and installs the Docker CLI if it is missing. Run `colima start` to start the runtime, then open a new zsh.
 
-When enabled, the managed `.zshenv` exports `DOCKER_HOST`, normally `unix://$HOME/.config/colima/default/docker.sock`. Following [Colima's config location rules](https://github.com/abiosoft/colima/blob/main/docs/FAQ.md#specifying-the-config-location), an existing `COLIMA_HOME` directory wins, followed by an existing `~/.colima`, then the managed `XDG_CONFIG_HOME`. Neither a socket nor an executable needs to exist. Stopping Colima does not switch back to OrbStack. Install Colima, Docker CLI, and Supabase and manage runtime startup separately.
+Apply respects an existing `true` value, including when `development-apps` is enabled. To switch back to OrbStack, disable the setting and run `tpod apply`. Open a fresh terminal without an inherited `DOCKER_HOST` and run `docker context use orbstack`. Disabling the setting removes Terrapod's socket selection and leaves installed packages in place.
+
+For configs missing this key, run `tpod setup` or `tpod configure <Preset>`. Configure writes `false`, and the VPS Shell Profile always writes `false`.
+
+When enabled, the managed `.zshenv` exports `DOCKER_HOST`, normally `unix://$HOME/.config/colima/default/docker.sock`. Following [Colima's config location rules](https://github.com/abiosoft/colima/blob/main/docs/FAQ.md#specifying-the-config-location), an existing `COLIMA_HOME` directory wins, followed by an existing `~/.colima`, then the managed `XDG_CONFIG_HOME`. The endpoint stays selected while Colima is stopped.
 
 An already-set `DOCKER_HOST`, including an empty value, is preserved. Machine-local `~/.config/zsh/path.d/*.zsh` overrides still run last; use an explicit `DOCKER_HOST` or one of these overrides for another Colima profile. OrbStack installation and shell integration, Docker contexts, `DOCKER_CONTEXT`, and system socket links stay unchanged. Explicit context options and environment-variable precedence depend on the client and version.
 

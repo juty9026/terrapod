@@ -34,6 +34,7 @@ TERRAPOD_INSTALL_WARNING_STAGING_MAX_AGE_DAYS=1
 terrapod_install_warning_categories() {
   printf '%s\n' \
     homebrew-core \
+    homebrew-colima \
     homebrew-desktop-apps \
     ubuntu-bootstrap \
     shell-integrations \

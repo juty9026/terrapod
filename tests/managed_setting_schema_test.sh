@@ -58,7 +58,8 @@ terrapod|prompt_for_setup_settings|enableAiCliTools|Workspace implication block 
 terrapod|show_setup_option_block|enableDevelopmentWorkspace|per-key Setup notes: the Includes list of the Optional Development Workspace
 terrapod|show_setup_option_block|enableEditorStack|per-key Setup notes: the Includes list of the Optional Development Workspace
 terrapod|show_setup_option_block|enableAiCliTools|per-key Setup notes: the Includes list of the Optional Development Workspace
-terrapod|show_setup_option_block|enableMacosAppGroupDevelopmentApps|per-key Setup notes: cask trust note
+terrapod|show_setup_option_block|enableMacosAppGroupDevelopmentApps|per-key Setup notes: cask trust and whether to recommend OrbStack
+terrapod|show_setup_option_block|enableColimaDockerHost|per-key Setup notes: choosing Colima alongside OrbStack and starting Colima
 terrapod|show_setup_option_block|enableMacosAppGroupAiApps|per-key Setup notes: Gemini support requirements
 terrapod|show_setup_option_block|enableMacosAppGroupMobileDev|per-key Setup notes: environment, trust, and scope notes
 terrapod|ai_cli_tools_supported_profile|enableAiCliTools|profile applicability of the AI Tool Stack, asked of the schema

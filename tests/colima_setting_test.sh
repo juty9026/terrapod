@@ -24,15 +24,17 @@ done
 # the external prompt UI, is replaced with scripted answers.
 mkdir -p "$tmp_dir/bin"
 write_gum_stub "$tmp_dir/bin/gum"
-write_gum_responses "$tmp_dir/responses" preset=minimal enableColimaDockerHost=yes write=yes
+write_gum_responses "$tmp_dir/responses" preset=minimal enableMacosAppGroupDevelopmentApps=yes enableColimaDockerHost=yes write=yes
 command_text="env TERM=xterm HOME=$(shell_quote "$tmp_dir/home") XDG_CONFIG_HOME=$(shell_quote "$tmp_dir/xdg") TERRAPOD_PROFILE=macos-terminal TERRAPOD_CHEZMOI_CONFIG= sh $(shell_quote "$terrapod") setup"
 PATH="$tmp_dir/bin:$PATH" TERRAPOD_GUM_RESPONSES="$tmp_dir/responses" TERRAPOD_GUM_LOG="$tmp_dir/gum.log" \
   run_in_pty "$command_text" >"$tmp_dir/setup.out"
 assert_setup_questions "$tmp_dir/gum.log" macos-terminal false
 config="$tmp_dir/xdg/chezmoi/chezmoi.toml"
-assert_file_contains "$config" 'enableColimaDockerHost = true' "macOS Setup can explicitly enable Colima"
+assert_file_contains "$config" 'enableColimaDockerHost = true' "macOS Setup can explicitly enable Colima alongside OrbStack"
 assert_file_contains "$config" 'enableDevelopmentWorkspace = false' "Colima does not enable the Development Workspace"
-assert_file_contains "$config" 'enableMacosAppGroupDevelopmentApps = false' "Colima does not enable development-apps"
+assert_file_contains "$config" 'enableMacosAppGroupDevelopmentApps = true' "macOS Setup keeps development-apps enabled"
+assert_file_contains "$tmp_dir/setup.out" "Keep Colima disabled to use OrbStack for Docker." "Setup explains the default when OrbStack is selected"
+assert_file_contains "$tmp_dir/setup.out" "Installs Colima" "Setup discloses that enabling Colima installs it"
 
 run_tpod() {
   HOME="$tmp_dir/home" PATH="$tmp_dir/bin:/usr/bin:/bin" TERRAPOD_PROFILE="${test_profile:-macos-terminal}" \
@@ -71,6 +73,13 @@ set -- "$config".terrapod-backup-*
 assert_equals "$#" 1 "configure backs up the existing config once"
 cmp -s "$1" "$tmp_dir/before.toml" || fail "backup preserves the enabled Colima setting"
 pass "backup preserves the enabled Colima setting"
+
+write_gum_responses "$tmp_dir/responses" preset=minimal enableMacosAppGroupDevelopmentApps=yes write=yes
+PATH="$tmp_dir/bin:$PATH" TERRAPOD_GUM_RESPONSES="$tmp_dir/responses" TERRAPOD_GUM_LOG="$tmp_dir/default-gum.log" \
+  run_in_pty "$command_text" >"$tmp_dir/default-setup.out"
+config="$tmp_dir/xdg/chezmoi/chezmoi.toml"
+assert_file_contains "$config" 'enableMacosAppGroupDevelopmentApps = true' "Setup enables development-apps when selected"
+assert_file_contains "$config" 'enableColimaDockerHost = false' "Setup defaults Colima to disabled with OrbStack even when Colima was previously enabled"
 
 test_profile=vps-shell
 assert_contains "$(run_tpod status | tr -s ' ')" 'Colima Docker Host Selection : not applicable' "VPS status marks Colima not applicable"

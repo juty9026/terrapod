@@ -14,15 +14,19 @@ managed `XDG_CONFIG_HOME`, following [Colima's location rules](https://github.co
 Machine-local overrides continue to run last. Shell startup does not invoke a
 runtime or inspect socket availability.
 
-This setting configures connections; it does not install or start Colima,
-change Docker contexts or system socket links, or remove OrbStack integration.
-Status and doctor report the configured selection without checking daemon
-health. Ordinary zsh and inheriting children receive the environment; existing
-parent and independent GUI/launchd processes, directly started sh, and zsh
-sessions that skip user startup files do not receive it automatically.
+The original setting selected the socket and left installation to the user.
+Apply now installs Colima through Homebrew when the setting is enabled and
+adds the Docker CLI if it is missing. Start Colima with `colima start`.
+Setup recommends keeping the setting disabled when `development-apps`
+supplies OrbStack. An explicit `true` selects Colima regardless of App Groups.
+
+Status and doctor report the configured selection. Install warnings report
+package failures. Zsh sessions that load the managed startup files export the
+socket to their child processes. Existing parent processes and independently
+launched GUI processes keep their own environments.
 
 The schema uses a `shell-environment` kind so the preference shares existing
-writing, backup, boolean validation, and completeness rules without becoming
-a package selection or inheriting the Workspace's optional-stack implication.
-Existing configs missing the key require explicit setup/configure; routine
-apply does not open Setup. The VPS Shell Profile always writes it disabled.
+writing, backup, boolean validation, and completeness rules. It remains
+independent of the Workspace's optional stacks. Existing configs missing the
+key require explicit setup or configure. The VPS Shell Profile always writes
+it disabled.
