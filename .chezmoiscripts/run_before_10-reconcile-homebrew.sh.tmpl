@@ -3,6 +3,10 @@
   (eq .chezmoi.os "darwin")
   (eq (includeTemplate "any-macos-app-group-enabled" . | trim) "true")
 -}}
+{{- $enableColima := and
+  (eq .chezmoi.os "darwin")
+  (default false (get . "enableColimaDockerHost"))
+-}}
 #!/bin/sh
 set -eu
 
@@ -37,6 +41,10 @@ terrapod_homebrew_core_permission_guidance() {
 
   printf '%s\n' "If this was a permissions failure, check Homebrew prefix permissions without broad ownership changes."
 }
+
+{{ if not $enableColima -}}
+clear_install_warning homebrew-colima
+{{ end -}}
 
 homebrew_arch="$(terrapod_homebrew_hardware_arch "{{ .chezmoi.os }}" || true)"
 {{ if eq .chezmoi.os "linux" -}}
@@ -127,6 +135,31 @@ if [ -f "$core_brewfile" ]; then
     continue_after_core_install_warning
   fi
 fi
+
+{{ if $enableColima -}}
+(
+  colima_brewfile="$(mktemp "${TMPDIR:-/tmp}/terrapod-colima.XXXXXX")"
+  trap 'rm -f "$colima_brewfile"' EXIT
+  trap 'exit 1' HUP INT TERM
+
+  {
+    printf '%s\n' 'brew "colima"'
+    if ! command -v docker >/dev/null 2>&1; then
+      printf '%s\n' 'brew "docker"'
+    fi
+  } >"$colima_brewfile"
+
+  if terrapod_homebrew_bundle_step brew "$colima_brewfile" "$homebrew_arch"; then
+    clear_install_warning homebrew-colima
+  else
+    mark_install_warning \
+      homebrew-colima \
+      "Homebrew Colima install needs attention" \
+      "Review Homebrew Colima bundle output for $TERRAPOD_HOMEBREW_BUNDLE_FAILURE_DETAIL, fix package installation access, then rerun tpod apply."
+    exit_after_install_warning
+  fi
+)
+{{ end -}}
 
 {{ if $enableMacosAppGroups -}}
 desktop_brewfile="$(mktemp "${TMPDIR:-/tmp}/terrapod-macos-desktop-apps.XXXXXX")"

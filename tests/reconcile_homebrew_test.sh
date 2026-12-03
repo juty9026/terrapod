@@ -900,3 +900,36 @@ assert_not_contains \
   "$macos_development_workspace_bootstrap" \
   "Brewfile.macos-desktop-apps" \
   "enableDevelopmentWorkspace does not imply macOS Desktop App Stack Brewfile"
+
+assert_not_contains "$macos_development_apps_bootstrap" 'brew "colima"' \
+  "development-apps alone does not request Colima"
+linux_colima_data='{"chezmoi":{"os":"linux"},"enableColimaDockerHost":true}'
+linux_colima_bootstrap="$(render_template "$linux_colima_data" '.chezmoiscripts/run_before_10-reconcile-homebrew.sh.tmpl')"
+assert_not_contains "$linux_colima_bootstrap" 'brew "colima"' "Linux does not request Colima"
+
+colima_data='{"chezmoi":{"os":"darwin"},"enableColimaDockerHost":true,"enableMacosAppGroupDevelopmentApps":true}'
+colima_bin="$tmp_dir/colima-prefix/bin"
+colima_state="$tmp_dir/colima-state"
+colima_log="$tmp_dir/colima-brew.log"
+colima_marker="$colima_state/terrapod/install-warnings/homebrew-colima"
+colima_script="$tmp_dir/colima-bootstrap.sh"
+write_restricted_path "$colima_bin" awk cat cp date grep mkdir mktemp mv rm sed sh uname
+write_brew_bundle_stub "$colima_bin/brew"
+render_template_with_homebrew_prefix_provider "$colima_data" \
+  '.chezmoiscripts/run_before_10-reconcile-homebrew.sh.tmpl' \
+  "$tmp_dir/colima-prefix" >"$colima_script"
+
+XDG_STATE_HOME="$colima_state" MACOS_BREW_LOG="$colima_log" \
+  MACOS_BREW_FAIL_FORMULAE='colima docker' MACOS_BREW_FAIL_CASKS=orbstack \
+  PATH="$colima_bin" sh "$colima_script"
+assert_file_contains "$colima_marker" 'failed formulae: colima, docker' \
+  "Colima selection requests Colima and the missing Docker CLI"
+assert_file_contains "$colima_state/terrapod/install-warnings/homebrew-desktop-apps" 'failed casks: orbstack' \
+  "Colima installation failure leaves OrbStack installation available"
+assert_bundle_calls_disable_auto_update "$colima_log" "the Colima bundle disables Homebrew auto-update"
+
+write_stub "$colima_bin/docker" 'exit 0'
+XDG_STATE_HOME="$colima_state" MACOS_BREW_LOG="$colima_log" \
+  MACOS_BREW_FAIL_FORMULAE=docker PATH="$colima_bin" sh "$colima_script"
+[ ! -e "$colima_marker" ] || fail "Colima retries successfully with an existing Docker CLI"
+pass "Colima retries successfully with an existing Docker CLI"

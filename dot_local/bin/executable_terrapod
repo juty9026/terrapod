@@ -536,6 +536,12 @@ show_setup_option_block() {
     enableMacosAppGroupDevelopmentApps)
       printf '%s\n' "  Trusts only the fully-qualified stablyai/orca/orca cask, not the entire stablyai/orca tap."
       ;;
+    enableColimaDockerHost)
+      if is_enabled "$(settings_data_get "$setup_data" enableMacosAppGroupDevelopmentApps)"; then
+        printf '%s\n' "  development-apps includes OrbStack. Keep Colima disabled to use OrbStack for Docker."
+      fi
+      printf '%s\n' "  Run 'colima start' after 'tpod apply' to start Colima."
+      ;;
     enableMacosAppGroupAiApps)
       printf '%s\n' "  Gemini requires Apple Silicon and macOS 15 or later; unsupported Macs skip Gemini."
       ;;
