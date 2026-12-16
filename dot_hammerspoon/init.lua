@@ -22,13 +22,13 @@ local appBindings = {
   { key = "d", label = "Discord", bundleID = "com.hnc.Discord" },
   { key = "n", label = "Notion", bundleID = "notion.id" },
   { key = "b", label = "ego lite", bundleID = "com.citrolabs.ego.lite" },
-  { key = "c", label = "Google Chrome", bundleID = "com.google.Chrome" },
+  { key = "c", label = "Claude Duet", bundleID = "com.anthropic.aibo.macOS" },
   { key = "1", label = "Orca", bundleID = "com.stablyai.orca" },
   { key = "2", label = "Zed", bundleID = "dev.zed.Zed" },
   { key = "o", label = "Obsidian", bundleID = "md.obsidian" },
-  { key = "p", label = "Postman", bundleID = "com.postmanlabs.mac" },
   { key = "f", label = "Figma", bundleID = "com.figma.Desktop" },
   { key = "g", label = "Grok Bot", bundleID = "com.anysphere.sand" },
+  { key = "m", label = "Muse", bundleID = "com.meta.endo" },
 }
 local helpToastID
 local ghosttyRetryTimers = {}

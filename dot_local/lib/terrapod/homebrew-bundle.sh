@@ -103,7 +103,7 @@ terrapod_homebrew_bundle_step() {
 
   # Applicability must not rewrite the caller's source Brewfile.
   if cp "$2" "$terrapod_step_dir/Brewfile" &&
-     terrapod_homebrew_bundle_filter_gemini "$terrapod_step_dir/Brewfile" "$3"; then
+     terrapod_homebrew_bundle_filter_platform_casks "$terrapod_step_dir/Brewfile" "$3"; then
     if (export TMPDIR="$terrapod_step_dir"; terrapod_homebrew_bundle_run "$1" "$terrapod_step_dir/Brewfile" "$terrapod_step_dir/failures"); then
       TERRAPOD_HOMEBREW_BUNDLE_FAILURE_DETAIL=
       terrapod_step_status=0
@@ -132,29 +132,39 @@ terrapod_homebrew_bundle_step() {
 
 # Filter before both bulk installation and per-package retries. Homebrew's
 # package listing then sees the same effective declarations as the installer.
-terrapod_homebrew_bundle_filter_gemini() {
-  gemini_brewfile="$1"
-  gemini_arch="$2"
-  if ! grep -Fx 'cask "google-gemini"' "$gemini_brewfile" >/dev/null; then
+terrapod_homebrew_bundle_filter_platform_casks() {
+  terrapod_homebrew_bundle_filter_apple_silicon_cask "$1" "$2" google-gemini 15 &&
+    terrapod_homebrew_bundle_filter_apple_silicon_cask "$1" "$2" claude-duet 26
+}
+
+# Remove a cask that needs Apple Silicon and a minimum macOS major version from
+# the Brewfile when this Mac does not meet both, and explain the exclusion.
+terrapod_homebrew_bundle_filter_apple_silicon_cask() {
+  platform_brewfile="$1"
+  platform_arch="$2"
+  platform_cask="$3"
+  platform_min_major="$4"
+  if ! grep -Fx "cask \"$platform_cask\"" "$platform_brewfile" >/dev/null; then
     return 0
   fi
 
-  gemini_macos_version="$(sw_vers -productVersion 2>/dev/null || true)"
-  gemini_macos_major="${gemini_macos_version%%.*}"
-  case "$gemini_arch:$gemini_macos_major" in
-    arm64:*|aarch64:*)
-      case "$gemini_macos_major" in
+  platform_macos_version="$(sw_vers -productVersion 2>/dev/null || true)"
+  platform_macos_major="${platform_macos_version%%.*}"
+  case "$platform_arch" in
+    arm64|aarch64)
+      case "$platform_macos_major" in
         ''|*[!0-9]*) ;;
-        *) [ "$gemini_macos_major" -ge 15 ] && return 0 ;;
+        *) [ "$platform_macos_major" -ge "$platform_min_major" ] && return 0 ;;
       esac
       ;;
   esac
 
-  gemini_filtered_file="$(mktemp "${TMPDIR:-/tmp}/terrapod-gemini-filter.XXXXXX")" || return 1
-  if ! sed '/^cask "google-gemini"$/d' "$gemini_brewfile" >"$gemini_filtered_file" ||
-     ! mv "$gemini_filtered_file" "$gemini_brewfile"; then
-    rm -f "$gemini_filtered_file"
+  platform_filtered_file="$(mktemp "${TMPDIR:-/tmp}/terrapod-platform-filter.XXXXXX")" || return 1
+  if ! sed "/^cask \"$platform_cask\"\$/d" "$platform_brewfile" >"$platform_filtered_file" ||
+     ! mv "$platform_filtered_file" "$platform_brewfile"; then
+    rm -f "$platform_filtered_file"
     return 1
   fi
-  printf '%s\n' 'Skipping google-gemini: not applicable (requires Apple Silicon and macOS 15 or later).'
+  printf 'Skipping %s: not applicable (requires Apple Silicon and macOS %s or later).\n' \
+    "$platform_cask" "$platform_min_major"
 }

@@ -42,7 +42,7 @@ brew "mobile-dev-inc/tap/maestro", trusted: true
 {{ $groupKey := "enableMacosAppGroupBrowsers" -}}
 {{ if default false (get . $groupKey) -}}
 # terrapod-macos-app-group: {{ $groupKey }}
-cask "google-chrome"
+# ego lite installs from its official macOS DMG instead (ADR 0025).
 {{ end -}}
 {{ $groupKey := "enableMacosAppGroupAiApps" -}}
 {{ if default false (get . $groupKey) -}}
@@ -51,4 +51,5 @@ cask "claude"
 cask "chatgpt"
 cask "google-gemini"
 cask "grok-bot"
+cask "claude-duet"
 {{ end -}}

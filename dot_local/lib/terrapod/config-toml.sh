@@ -84,8 +84,8 @@ enableMacosAppGroupLauncher|macos-app-group|launcher|macos-terminal|workstation|
 enableMacosAppGroupMonitoring|macos-app-group|monitoring|macos-terminal|workstation|iStat Menus
 enableMacosAppGroupDevelopmentApps|macos-app-group|development-apps|macos-terminal|workstation|Zed, Orca ADE, OrbStack, and the Grok Build desktop app
 enableMacosAppGroupMobileDev|macos-app-group|mobile-dev|macos-terminal|workstation|Android Studio and Maestro
-enableMacosAppGroupBrowsers|macos-app-group|browsers|macos-terminal|workstation|ego lite and Google Chrome
-enableMacosAppGroupAiApps|macos-app-group|ai-apps|macos-terminal|workstation|Claude, ChatGPT (including Codex), Gemini, and Grok Bot
+enableMacosAppGroupBrowsers|macos-app-group|browsers|macos-terminal|workstation|ego lite
+enableMacosAppGroupAiApps|macos-app-group|ai-apps|macos-terminal|workstation|Claude, ChatGPT (including Codex), Gemini, Grok Bot, and Claude Duet
 enableColimaDockerHost|shell-environment|Colima Docker Host Selection|macos-terminal||Installs Colima, adds the Docker CLI if missing, and sets DOCKER_HOST for the default Colima profile|Colima installation and DOCKER_HOST for the default Colima profile
 ROWS
 }

@@ -181,10 +181,10 @@ into a temporary Brewfile and installs the bundle.
 - `monitoring`: iStat Menus.
 - `development-apps`: Zed, Orca ADE (`stablyai/orca/orca`), OrbStack, and the Grok Build desktop app.
 - `mobile-dev`: Android Studio and Maestro (`mobile-dev-inc/tap/maestro`).
-- `browsers`: ego lite and Google Chrome.
-- `ai-apps`: Claude (`claude`), ChatGPT including Codex (`chatgpt`), Gemini (`google-gemini`), and Grok Bot (`grok-bot`).
+- `browsers`: ego lite.
+- `ai-apps`: Claude (`claude`), ChatGPT including Codex (`chatgpt`), Gemini (`google-gemini`), Grok Bot (`grok-bot`), and Claude Duet (`claude-duet`).
 
-On unsupported Macs, Terrapod excludes only Gemini from the installation bundle and prints the reason; Claude and ChatGPT still install. See [Google’s desktop requirements](https://gemini.google/desktop/). The legacy `codex-app` cask is deprecated; Terrapod uses [Homebrew’s recommended `chatgpt` replacement](https://formulae.brew.sh/cask/codex-app).
+On unsupported Macs, Terrapod excludes only Gemini and Claude Duet from the installation bundle and prints the reason; Claude and ChatGPT still install. See [Google’s desktop requirements](https://gemini.google/desktop/) and [Claude Duet’s Mac requirements](https://support.claude.com/en/articles/18942477-install-and-use-claude-duet-for-mac). The legacy `codex-app` cask is deprecated; Terrapod uses [Homebrew’s recommended `chatgpt` replacement](https://formulae.brew.sh/cask/codex-app).
 
 Terrapod installs ego lite and the Grok Build desktop app from their official
 macOS DMGs. Each step selects the Mac's architecture and copies the app to
@@ -375,8 +375,8 @@ Optional stack profiles and macOS App Group settings are disabled by default.
 | `enableMacosAppGroupMonitoring` | `false` | Installs the monitoring macOS App Group: iStat Menus. |
 | `enableMacosAppGroupDevelopmentApps` | `false` | Installs Zed, Orca ADE (`stablyai/orca/orca`), OrbStack, and the Grok Build desktop app through the development-apps macOS App Group. |
 | `enableMacosAppGroupMobileDev` | `false` | Installs the mobile-dev macOS App Group: Android Studio and Maestro (`mobile-dev-inc/tap/maestro`). It also sets `ANDROID_HOME` and `JAVA_HOME`. |
-| `enableMacosAppGroupBrowsers` | `false` | Installs the browsers macOS App Group: ego lite and Google Chrome. |
-| `enableMacosAppGroupAiApps` | `false` | Installs the ai-apps macOS App Group: Claude, ChatGPT including Codex, Gemini, and Grok Bot. Gemini is installed only on Apple Silicon with macOS 15 or later. |
+| `enableMacosAppGroupBrowsers` | `false` | Installs the browsers macOS App Group: ego lite. |
+| `enableMacosAppGroupAiApps` | `false` | Installs the ai-apps macOS App Group: Claude, ChatGPT including Codex, Gemini, Grok Bot, and Claude Duet. Gemini is installed only on Apple Silicon with macOS 15 or later, and Claude Duet only on Apple Silicon with macOS 26 or later. |
 | `enableColimaDockerHost` | `false` | Installs Colima on macOS and adds the Docker CLI if missing. Sets `DOCKER_HOST` for the default Colima profile. |
 
 When `enableDevelopmentWorkspace` is `true`, it enables both the Optional Editor Stack and Optional AI Tool Stack

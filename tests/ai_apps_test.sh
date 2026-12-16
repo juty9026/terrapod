@@ -9,7 +9,7 @@ make_tmp_dir
 
 ai_apps_data='{"chezmoi":{"os":"darwin"},"enableMacosAppGroupAiApps":true}'
 ai_apps_brewfile="$(render_template "$ai_apps_data" Brewfile.macos-desktop-apps.tmpl)"
-for app in claude chatgpt google-gemini grok-bot; do
+for app in claude chatgpt google-gemini grok-bot claude-duet; do
   assert_contains "$ai_apps_brewfile" "cask \"$app\"" "ai-apps declares $app"
 done
 
@@ -32,6 +32,7 @@ run_ai_apps_case() {
   case_translated="$4"
   expect_gemini="$5"
   fail_claude="$6"
+  expect_claude_duet="${7:-false}"
   case_dir="$tmp_dir/ai-$case_name"
   case_prefix="$case_dir/prefix"
   mkdir -p "$case_prefix/bin" "$case_dir/home"
@@ -77,6 +78,14 @@ run_ai_apps_case() {
     assert_file_not_contains "$case_dir/brew.log" 'google-gemini' "$case_name excludes Gemini from bulk and retries"
     assert_file_contains "$case_dir/output" 'Skipping google-gemini: not applicable' "$case_name explains the exclusion"
   fi
+  if [ "$expect_claude_duet" = true ]; then
+    assert_file_contains "$case_dir/brew.log" 'cask "claude-duet"' "$case_name installs Claude Duet"
+    assert_file_not_contains "$case_dir/output" 'Skipping claude-duet' "$case_name does not skip supported Claude Duet"
+  else
+    assert_file_not_contains "$case_dir/brew.log" 'claude-duet' "$case_name excludes Claude Duet from bulk and retries"
+    assert_file_contains "$case_dir/output" 'Skipping claude-duet: not applicable (requires Apple Silicon and macOS 26 or later).' \
+      "$case_name explains the Claude Duet exclusion"
+  fi
   marker="$case_dir/state/terrapod/install-warnings/homebrew-desktop-apps"
   if [ "$fail_claude" = 1 ]; then
     assert_file_contains "$marker" 'failed casks: claude; App Groups: ai-apps' "$case_name attributes actual failure to ai-apps"
@@ -92,7 +101,9 @@ run_ai_apps_case apple-silicon-15 arm64 15.0 0 true 0
 run_ai_apps_case apple-silicon-14 arm64 14.7 0 false 0
 run_ai_apps_case intel-15 x86_64 15.0 0 false 0
 run_ai_apps_case rosetta-15 x86_64 15.2 1 true 0
-run_ai_apps_case future-macos arm64 27.0 0 true 0
+run_ai_apps_case future-macos arm64 27.0 0 true 0 true
+run_ai_apps_case apple-silicon-26 arm64 26.5 0 true 0 true
+run_ai_apps_case intel-26 x86_64 26.5 0 false 0 false
 run_ai_apps_case unknown-version arm64 unknown 0 false 0
 run_ai_apps_case claude-failure x86_64 15.0 0 false 1
 run_ai_apps_case supported-retry arm64 15.0 0 true 1
