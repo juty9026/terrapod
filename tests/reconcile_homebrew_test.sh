@@ -581,12 +581,11 @@ browsers_packages="$(
   printf '%s\n' "$browsers_brewfile" |
     awk '/^[[:space:]]*(cask|brew)[[:space:]]+"/ { print }'
 )"
-expected_browsers_packages='cask "google-chrome"'
 assert_equals \
   "$browsers_packages" \
-  "$expected_browsers_packages" \
-  "browsers group renders exactly the expected packages"
-assert_not_contains "$macos_brewfile" 'cask "google-chrome"' "macOS default does not render Google Chrome"
+  "" \
+  "browsers group renders no Homebrew packages because ego lite installs from its DMG"
+assert_not_contains "$browsers_brewfile" 'cask "google-chrome"' "browsers group no longer renders Google Chrome"
 
 assert_not_contains "$macos_brewfile" 'cask "android-studio"' "macOS default does not render Android Studio"
 assert_not_contains "$macos_brewfile" 'mobile-dev-inc/tap/maestro' "macOS default does not render Maestro"

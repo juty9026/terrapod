@@ -383,15 +383,18 @@ _Avoid_: primary docs, source README
 - The managed `.zshenv` exports `ANDROID_HOME`, `ANDROID_SDK_ROOT`, and `JAVA_HOME` only when the mobile-dev **macOS App Group** is enabled, and renders them before the machine-local override loop so explicit overrides still run last.
 - `JAVA_HOME` resolves to the runtime bundled with Android Studio, so **Terrapod** declares no separate JDK.
 - Android SDK components and Xcode remain outside **Terrapod** ownership; the Android SDK Manager owns the former and the App Store distributes the latter.
-- The browsers **macOS App Group** contains ego lite and Google Chrome.
-- The browsers **macOS App Group** installs Google Chrome as a Homebrew cask and ego lite from its official macOS DMG, because ego lite has no official cask. See ADR 0025.
+- The browsers **macOS App Group** contains ego lite.
+- The browsers **macOS App Group** installs ego lite from its official macOS DMG, because ego lite has no official cask. See ADR 0025.
+- Google Chrome left the browsers **macOS App Group** together with its Hammerspoon launcher key; an existing Chrome install stays on the machine unmanaged.
 - Replacing Aside does not uninstall it; an existing Aside install stays on the machine unmanaged, with its data.
-- The ai-apps **macOS App Group** contains Claude, ChatGPT including Codex, and Gemini, independent of development-apps and the **Optional AI Tool Stack**.
+- The ai-apps **macOS App Group** contains Claude, ChatGPT including Codex, Gemini, Grok Bot, and Claude Duet, independent of development-apps and the **Optional AI Tool Stack**.
 - The restored `enableMacosAppGroupAiApps` **Managed Setting** reuses an existing true value to select this three-app group; configs without the key require explicit setup or configure.
 - The workstation **Preset** enables ai-apps; minimal and development leave it disabled.
 - Gemini is excluded from installation and reported as not applicable on Macs without Apple Silicon or macOS 15 or later. Claude and ChatGPT remain selected.
+- Claude Duet is excluded from installation and reported as not applicable on Macs without Apple Silicon or macOS 26 or later.
 - The Hammerspoon app launcher maps Orca to `1` and Zed to `2`.
-- The Hammerspoon app launcher maps ego lite to `B` and Google Chrome to `C`.
+- The Hammerspoon app launcher maps ego lite to `B`, Claude Duet to `C`, and Muse to `M`.
+- Muse has no Homebrew cask that installs, so the launcher binds it without a **macOS App Group** owning its installation.
 - Orca's bundled `orca` CLI remains an artifact of the development-apps **macOS App Group** and is not a member of the cross-profile **Optional AI Tool Stack**.
 - Removing ChatGPT Atlas from the Hammerspoon app launcher is part of the planned launcher change.
 - Individual macOS app toggles are excluded from the current **Terrapod** setup scope.

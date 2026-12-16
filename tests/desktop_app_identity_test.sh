@@ -64,6 +64,9 @@ managed_setting_schema | while IFS='|' read -r key kind name rest; do
     Brewfile.macos-desktop-apps.tmpl >"$group_brewfile"
   assert_file_contains "$group_brewfile" "# terrapod-macos-app-group: $key" \
     "$name carries the identity of its enabling setting"
+  # A group whose apps all install outside Homebrew, such as browsers with
+  # ego lite's DMG, declares no packages that could fail here.
+  grep -Eq '^(cask|brew) ' "$group_brewfile" || continue
   terrapod_homebrew_bundle_step "$tmp_dir/failing-brew" "$group_brewfile" arm64 >/dev/null &&
     fail "$name must report the observed failures"
   assert_contains "$TERRAPOD_HOMEBREW_BUNDLE_FAILURE_DETAIL" 'failed casks:' \

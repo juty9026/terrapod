@@ -82,13 +82,13 @@ s	Slack	com.tinyspeck.slackmacgap
 d	Discord	com.hnc.Discord
 n	Notion	notion.id
 b	ego lite	com.citrolabs.ego.lite
-c	Google Chrome	com.google.Chrome
+c	Claude Duet	com.anthropic.aibo.macOS
 1	Orca	com.stablyai.orca
 2	Zed	dev.zed.Zed
 o	Obsidian	md.obsidian
-p	Postman	com.postmanlabs.mac
 f	Figma	com.figma.Desktop
 g	Grok Bot	com.anysphere.sand
+m	Muse	com.meta.endo
 BINDINGS
 
 if ! diff -u "$tmp_dir/expected" "$tmp_dir/actual" >"$tmp_dir/bindings.diff"; then
