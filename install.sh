@@ -205,7 +205,7 @@ dot_local/bin/symlink_tpod|-|.local/bin/tpod|symlink:terrapod|all|tpod alias
 dot_local/lib/terrapod/config-toml.sh|-|.local/lib/terrapod/config-toml.sh|file|all|managed config reader
 dot_zshenv.tmpl|-|.zshenv|shell|all|shell startup file
 dot_zprofile.tmpl|dot_zprofile|.zprofile|shell|macos-terminal|shell startup file
-dot_zshrc.tmpl|-|.zshrc|shell|all|shell startup file
+modify_dot_zshrc|dot_zshrc.tmpl|.zshrc|shell|all|shell startup file
 EOF
 }
 

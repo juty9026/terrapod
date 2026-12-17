@@ -742,7 +742,7 @@ GITCONFIG
   : >"$source_dir/dot_local/bin/symlink_tpod"
   : >"$source_dir/dot_zshenv.tmpl"
   : >"$source_dir/dot_zprofile.tmpl"
-  : >"$source_dir/dot_zshrc.tmpl"
+  : >"$source_dir/modify_dot_zshrc"
 }
 
 write_installed_tpod_stub() {
@@ -2118,6 +2118,20 @@ legacy_zprofile_resume_stderr="$(cat "$legacy_zprofile_resume_case/stderr")"
 assert_not_contains "$legacy_zprofile_resume_stderr" "not a resumable Terrapod Source Repository checkout" "legacy zprofile checkout is not rejected as unresumable"
 legacy_zprofile_resume_log_text="$(cat "$legacy_zprofile_resume_log")"
 assert_contains "$legacy_zprofile_resume_log_text" "chezmoi args:apply" "legacy zprofile resume continues to apply"
+
+legacy_zshrc_resume_case="$(make_case_dir legacy-zshrc-resume)"
+prepare_resumable_macos_case "$legacy_zshrc_resume_case"
+rm -f "$legacy_zshrc_resume_case/xdg-data/chezmoi/modify_dot_zshrc"
+: >"$legacy_zshrc_resume_case/xdg-data/chezmoi/dot_zshrc.tmpl"
+write_complete_setup_config "$legacy_zshrc_resume_case/xdg-config/chezmoi/chezmoi.toml"
+legacy_zshrc_resume_log="$legacy_zshrc_resume_case/command-calls"
+TERRAPOD_STUB_CALL_LOG="$legacy_zshrc_resume_log"
+export TERRAPOD_STUB_CALL_LOG
+run_installer_case "$legacy_zshrc_resume_case"
+unset TERRAPOD_STUB_CALL_LOG
+assert_status "$installer_status" 0 "checkout predating the zshrc managed block is resumable"
+legacy_zshrc_resume_stderr="$(cat "$legacy_zshrc_resume_case/stderr")"
+assert_not_contains "$legacy_zshrc_resume_stderr" "not a resumable Terrapod Source Repository checkout" "legacy zshrc checkout is not rejected as unresumable"
 
 profile_mismatch_resume_case="$(make_case_dir profile-mismatch-config-resume)"
 prepare_resumable_macos_case "$profile_mismatch_resume_case"
