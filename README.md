@@ -401,6 +401,15 @@ prefixes are also advisory; cleanup and PATH changes remain manual.
 `~/.local/share/zsh/site-functions` is already on the managed `fpath`, so a
 vendor installer that appends it needs no machine-local override.
 
+Terrapod owns only the block between `# >>> Terrapod managed block >>>` and
+`# <<< Terrapod managed block <<<` in `~/.zshrc`. Lines a vendor installer adds
+before or after the block stay in place, and `tpod apply` and `tpod update` no
+longer ask about the file because of them. Edits inside the block are replaced
+on the next apply without a prompt, so keep machine-local changes in
+`~/.config/zsh/path.d`. The first apply after this change wraps an older
+`~/.zshrc` in the markers and keeps lines a vendor appended after its last
+managed line, the `wcd` helper.
+
 `enableMacosAppGroupAiApps` is restored as the opt-in ai-apps key. An existing `true` value selects the four-app group on the next `tpod apply`. Existing configs without the key need `tpod setup` or `terrapod configure <Preset>` to become complete. The workstation Preset enables this group; minimal and development leave it disabled. The development-apps group and AI CLI selection remain independent.
 
 ### Colima Docker Host Selection

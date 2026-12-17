@@ -1,0 +1,40 @@
+{{- /* chezmoi:modify-template */ -}}
+{{- /*
+  Terrapod owns only the block between the markers. Vendor installers append
+  to ~/.zshrc on their own (PATH lines, completion setup), and a fully managed
+  file turned each append into a "changed since chezmoi last wrote it" prompt
+  on every apply. Lines before and after the block are kept as they are, so an
+  append no longer differs from what Terrapod would write. chezmoi does not
+  prompt for modify templates, so edits inside the block are replaced quietly.
+
+  A file without both markers is not under the block yet: a fresh machine, the
+  user's own file at first run (backed up by the installer), or a .zshrc that
+  Terrapod still wrote whole. That last one ends with the wcd helper, so lines
+  a vendor appended after it move below the block. Anything else is replaced,
+  as the fully managed file was.
+*/ -}}
+{{- $begin := "# >>> Terrapod managed block >>>" -}}
+{{- $end := "# <<< Terrapod managed block <<<" -}}
+{{- $before := "" -}}
+{{- $after := "" -}}
+{{- $marked := false -}}
+{{- $head := regexSplit (printf "(?m)^%s\n" $begin) .chezmoi.stdin 2 -}}
+{{- if eq (len $head) 2 -}}
+{{-   $tail := regexSplit (printf "(?m)^%s(?:\n|\\z)" $end) (index $head 1) 2 -}}
+{{-   if eq (len $tail) 2 -}}
+{{-     $before = index $head 0 -}}
+{{-     $after = index $tail 1 -}}
+{{-     $marked = true -}}
+{{-   end -}}
+{{- end -}}
+{{- if not $marked -}}
+{{-   $whole := regexSplit `(?m)^  cd "\$\{selected%%\$'\\t'\*\}"\n\}\n` .chezmoi.stdin 2 -}}
+{{-   if eq (len $whole) 2 -}}
+{{-     $after = index $whole 1 -}}
+{{-   end -}}
+{{- end -}}
+{{ $before }}{{ $begin }}
+# `tpod apply` rewrites everything between these markers. Lines outside them
+# belong to this machine and stay as they are.
+{{ includeTemplate "zshrc" . }}{{ $end }}
+{{ $after -}}
