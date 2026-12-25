@@ -190,6 +190,22 @@ assert_contains "$partial_retry_log_text" "curl args:-fsSL https://raw.githubuse
 assert_contains "$partial_retry_log_text" "git args:clone https://github.com/zdharma-continuum/zinit" "shell integrations retry reclones zinit for partial directory"
 assert_contains "$partial_retry_log_text" "git args:clone https://github.com/scmbreeze/scm_breeze.git" "shell integrations retry reclones SCM Breeze for partial directory"
 
+# A clone can succeed and still leave out the file the managed shell loads.
+incomplete_home="$tmp_dir/incomplete-home"
+incomplete_state="$tmp_dir/incomplete-state"
+mkdir -p "$tmp_dir/incomplete-bin" "$incomplete_home"
+write_stub "$tmp_dir/incomplete-bin/git" 'mkdir -p "$3"'
+if ! HOME="$incomplete_home" \
+  XDG_STATE_HOME="$incomplete_state" \
+  PATH="$tmp_dir/incomplete-bin:$PATH" \
+  sh "$rendered" >"$tmp_dir/shell-integrations-incomplete.out" 2>"$tmp_dir/shell-integrations-incomplete.err"; then
+  sed 's/^/  /' "$tmp_dir/shell-integrations-incomplete.err" >&2
+  fail "shell integrations should continue after a clone without its expected file"
+fi
+assert_file_contains "$incomplete_state/terrapod/install-warnings/shell-integrations" \
+  "Failed item(s): zinit, SCM Breeze." \
+  "shell integrations records each clone that lacks its expected file"
+
 HOME="$HOME" XDG_STATE_HOME="$XDG_STATE_HOME" sh -c \
   '. "$1"; terrapod_install_warning_write shell-integrations "Shell integration setup needs attention" "Previous shell integration warning."' \
   sh "$repo_root/dot_local/lib/terrapod/install-warnings.sh"
