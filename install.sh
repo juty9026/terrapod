@@ -65,10 +65,8 @@ detect_profile() {
       printf '%s\n' "macos-terminal"
       ;;
     Linux)
-      if ! linux_id="$(read_os_release_value ID)"; then
-        fatal "Unsupported Linux release. Supported Linux release: Ubuntu 24.04 LTS"
-      fi
-      if ! linux_version_id="$(read_os_release_value VERSION_ID)"; then
+      if ! linux_id="$(read_os_release_value ID)" ||
+        ! linux_version_id="$(read_os_release_value VERSION_ID)"; then
         fatal "Unsupported Linux release. Supported Linux release: Ubuntu 24.04 LTS"
       fi
 
@@ -302,36 +300,34 @@ installed_command_surface_is_valid() {
     command_help_is_terrapod "$tpod_bin" "$profile"
 }
 
-path_points_to_terrapod_source_command() {
-  command_path="$1"
-  source_dir="$2"
-  expected_source="$source_dir/dot_local/bin/executable_terrapod"
+# Resolves the directory only; the last component may itself be a symlink.
+physical_path() {
+  physical_dir="$(CDPATH= cd -P -- "${1%/*}" 2>/dev/null && pwd -P)" || return 1
+  printf '%s\n' "$physical_dir/${1##*/}"
+}
 
-  [ -L "$command_path" ] || return 1
-  target="$(readlink "$command_path")" || return 1
-  case "$target" in
+symlink_target_path() {
+  link_path="$1"
+
+  [ -L "$link_path" ] || return 1
+  link_target="$(readlink "$link_path")" || return 1
+  case "$link_target" in
     /*)
-      target_path="$target"
       ;;
     *)
-      target_path="${command_path%/*}/$target"
+      link_target="${link_path%/*}/$link_target"
       ;;
   esac
 
-  target_dir="${target_path%/*}"
-  target_base="${target_path##*/}"
-  if ! resolved_dir="$(CDPATH= cd -P -- "$target_dir" 2>/dev/null && pwd -P)"; then
-    return 1
-  fi
-  resolved_target="$resolved_dir/$target_base"
+  physical_path "$link_target"
+}
 
-  expected_dir="${expected_source%/*}"
-  expected_base="${expected_source##*/}"
-  if ! resolved_expected_dir="$(CDPATH= cd -P -- "$expected_dir" 2>/dev/null && pwd -P)"; then
-    return 1
-  fi
-  resolved_expected="$resolved_expected_dir/$expected_base"
+path_points_to_terrapod_source_command() {
+  command_path="$1"
+  source_dir="$2"
 
+  resolved_target="$(symlink_target_path "$command_path")" || return 1
+  resolved_expected="$(physical_path "$source_dir/dot_local/bin/executable_terrapod")" || return 1
   [ "$resolved_target" = "$resolved_expected" ]
 }
 
@@ -339,30 +335,9 @@ path_points_to_installed_tpod_alias() {
   command_path="$1"
 
   [ "${command_path##*/}" = "tpod" ] || return 1
-  [ -L "$command_path" ] || return 1
-  target="$(readlink "$command_path")" || return 1
-  case "$target" in
-    /*)
-      target_path="$target"
-      ;;
-    *)
-      target_path="${command_path%/*}/$target"
-      ;;
-  esac
-
-  command_dir="${command_path%/*}"
-  if ! resolved_command_dir="$(CDPATH= cd -P -- "$command_dir" 2>/dev/null && pwd -P)"; then
-    return 1
-  fi
-
-  target_dir="${target_path%/*}"
-  target_base="${target_path##*/}"
-  if ! resolved_target_dir="$(CDPATH= cd -P -- "$target_dir" 2>/dev/null && pwd -P)"; then
-    return 1
-  fi
-  resolved_target="$resolved_target_dir/$target_base"
-
-  [ "$resolved_target" = "$resolved_command_dir/terrapod" ]
+  resolved_target="$(symlink_target_path "$command_path")" || return 1
+  resolved_expected="$(physical_path "${command_path%/*}/terrapod")" || return 1
+  [ "$resolved_target" = "$resolved_expected" ]
 }
 
 file_points_to_terrapod_source_command() {
@@ -634,7 +609,6 @@ run_terrapod_setup() {
 ensure_first_run_setup() {
   profile="$1"
   source_dir="$2"
-  chezmoi_bin="$3"
   # Deliberately the default path, not TERRAPOD_CHEZMOI_CONFIG: the installer
   # runs chezmoi without --config and hands Terrapod Setup an empty override,
   # so honouring one here would read a config the installer never applies.
@@ -874,8 +848,7 @@ EOF
 # when the marker state could not be read.
 run_initial_apply() {
   profile="$1"
-  source_dir="$2"
-  local_bin_dir="$3"
+  local_bin_dir="$2"
   tpod_bin="$local_bin_dir/tpod"
   marker_snapshot_dir="$(mktemp -d)" ||
     fatal "failed to create install-warning snapshot directory"
@@ -1042,14 +1015,14 @@ main() {
   fi
   load_config_toml_from_source "$source_dir" ||
     fatal "failed to load the managed config reader from $source_dir"
-  ensure_first_run_setup "$profile" "$source_dir" "$chezmoi_bin"
+  ensure_first_run_setup "$profile" "$source_dir"
   load_install_warnings_from_source "$source_dir" ||
     fatal "failed to load the install warning library from $source_dir"
   dispatch_installer_test_hook after_load "$profile"
   apply_recovery_core_command_surface "$profile" "$source_dir" "$local_bin_dir"
   apply_recovery_core_shell_startup_files "$profile" "$chezmoi_bin"
   initial_apply_status=0
-  run_initial_apply "$profile" "$source_dir" "$local_bin_dir" || initial_apply_status="$?"
+  run_initial_apply "$profile" "$local_bin_dir" || initial_apply_status="$?"
   show_first_run_help "$profile" "$local_bin_dir"
   print_first_run_tpod_availability "$local_bin_dir"
 
