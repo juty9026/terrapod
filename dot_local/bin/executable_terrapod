@@ -149,17 +149,8 @@ print_colon_state_line() {
 }
 
 print_indented_colon_state_line() {
-  prefix="$1"
-  state="$2"
-  detail="${3:-}"
-
   printf '  '
-  printf '%-*s: ' "$STATE_LABEL_WIDTH" "$prefix"
-  print_state_word "$state"
-  if [ -n "$detail" ]; then
-    printf ' %s' "$detail"
-  fi
-  printf '\n'
+  print_colon_state_line "$@"
 }
 
 print_warning_line() {
@@ -710,17 +701,6 @@ print_config_file_guidance() {
   config_file_guidance_message
 }
 
-bool_state_label() {
-  case "$1" in
-    true)
-      printf '%s\n' "enabled"
-      ;;
-    *)
-      printf '%s\n' "disabled"
-      ;;
-  esac
-}
-
 # The Optional Development Workspace turns on the optional stacks it bundles,
 # so every optional stack answers the same "own key or the workspace key" rule.
 effective_optional_stack_enabled() {
@@ -946,37 +926,26 @@ EOF
   fi
 }
 
-print_optional_setting_status() {
-  label="$1"
-  enabled="$2"
-  detail="$3"
+# Renders the evaluated settings of one kind in schema order. The mode is the
+# surface: status and doctor add the detail, context names the state alone.
+# These rows report configured intent, not daemon health.
+print_settings() {
+  settings_kind="$1"
+  settings_mode="$2"
 
-  if is_enabled "$enabled"; then
-    print_indented_colon_state_line "$label" "enabled" "($detail)"
-  else
-    print_indented_colon_state_line "$label" "disabled"
-  fi
-}
-
-# All optional-stack surfaces render the evaluated rows in schema order.
-print_optional_stacks() {
-  stack_mode="$1"
-  [ "$stack_mode" = doctor ] || print_section "Optional stacks:"
-  while IFS='|' read -r stack_key stack_kind stack_name stack_state stack_detail; do
-    [ "$stack_kind" = optional-stack ] || continue
-    if [ "$stack_state" = not-applicable ]; then
-      case "$stack_mode" in
-        doctor) doctor_ok "$stack_name is not applicable for $(profile_context_label)" ;;
-        context) print_colon_state_line "$stack_name" "not applicable" "($(profile_context_label))" ;;
-        status) print_indented_colon_state_line "$stack_name" "not applicable" "($(profile_context_label))" ;;
-      esac
-    else
-      case "$stack_mode" in
-        doctor) doctor_check_optional_setting "$stack_name" "$stack_state" "$stack_detail" ;;
-        context) print_colon_state_line "$stack_name" "$(bool_state_label "$stack_state")" ;;
-        status) print_optional_setting_status "$stack_name" "$stack_state" "$stack_detail" ;;
-      esac
-    fi
+  while IFS='|' read -r row_key row_kind row_name row_state row_detail; do
+    [ "$row_kind" = "$settings_kind" ] || continue
+    case "$settings_mode:$row_state" in
+      doctor:not-applicable) doctor_ok "$row_name is not applicable for $(profile_context_label)" ;;
+      doctor:true) doctor_ok "$row_name is enabled ($row_detail)" ;;
+      doctor:*) doctor_ok "$row_name is disabled" ;;
+      context:not-applicable) print_colon_state_line "$row_name" "not applicable" "($(profile_context_label))" ;;
+      context:true) print_colon_state_line "$row_name" "enabled" ;;
+      context:*) print_colon_state_line "$row_name" "disabled" ;;
+      status:not-applicable) print_indented_colon_state_line "$row_name" "not applicable" "($(profile_context_label))" ;;
+      status:true) print_indented_colon_state_line "$row_name" "enabled" "($row_detail)" ;;
+      status:*) print_indented_colon_state_line "$row_name" "disabled" ;;
+    esac
   done <<EOF
 $readiness_settings
 EOF
@@ -994,45 +963,19 @@ any_macos_app_group_applies() {
   return 1
 }
 
-print_macos_app_group_status() {
+print_macos_app_groups() {
   if [ "$readiness_app_groups_apply" = false ]; then
     printf '%s\n' "macOS App Groups: not applicable for $(profile_context_label)"
     return
   fi
 
   print_section "macOS App Groups:"
-  printf '%s\n' "$readiness_settings" | while IFS='|' read -r group_key group_kind group_label group_state group_apps; do
-    if [ "$group_kind" != "macos-app-group" ] || [ "$group_state" = not-applicable ]; then
-      continue
-    fi
-
-    print_optional_setting_status \
-      "$group_label" \
-      "$group_state" \
-      "$group_apps"
-  done
+  print_settings macos-app-group "$1"
 }
 
-# Connection preferences report configured intent, not daemon health.
-print_shell_environment_status() {
-  environment_mode="$1"
+print_shell_environment() {
   print_section "Shell environment:"
-  while IFS='|' read -r environment_key environment_kind environment_name environment_state environment_summary; do
-    [ "$environment_kind" = shell-environment ] || continue
-    if [ "$environment_state" = not-applicable ]; then
-      if [ "$environment_mode" = doctor ]; then
-        doctor_ok "$environment_name is not applicable for $(profile_context_label)"
-      else
-        print_indented_colon_state_line "$environment_name" "not applicable" "($(profile_context_label))"
-      fi
-    elif [ "$environment_mode" = doctor ]; then
-      doctor_check_optional_setting "$environment_name" "$environment_state" "$environment_summary"
-    else
-      print_optional_setting_status "$environment_name" "$environment_state" "$environment_summary"
-    fi
-  done <<EOF
-$readiness_settings
-EOF
+  print_settings shell-environment "$1"
 }
 
 print_profile_requirement_status() {
@@ -1142,9 +1085,10 @@ run_status() {
   if [ "$readiness_selection_status" = failed ]; then
     print_warning_line "executable selection helper failed"
   fi
-  print_optional_stacks status
-  print_macos_app_group_status
-  print_shell_environment_status status
+  print_section "Optional stacks:"
+  print_settings optional-stack status
+  print_macos_app_groups status
+  print_shell_environment status
   print_profile_requirement_status
   if [ "$profile" = "macos-terminal" ]; then
     print_jetendard_status
@@ -1189,22 +1133,10 @@ show_config_context() {
 }
 
 show_stack_context() {
-  print_optional_stacks context
-  print_shell_environment_status status
-
-  if [ "$readiness_app_groups_apply" = false ]; then
-    printf '%s\n' "macOS App Groups: not applicable for $(profile_context_label)"
-    return
-  fi
-
-  print_section "macOS App Groups:"
-  printf '%s\n' "$readiness_settings" | while IFS='|' read -r group_key group_kind group_label group_state group_apps; do
-    if [ "$group_kind" != "macos-app-group" ] || [ "$group_state" = not-applicable ]; then
-      continue
-    fi
-
-    print_colon_state_line "$group_label" "$(bool_state_label "$group_state")"
-  done
+  print_section "Optional stacks:"
+  print_settings optional-stack context
+  print_shell_environment status
+  print_macos_app_groups context
 }
 
 render_chezmoi_command() {
@@ -1504,18 +1436,6 @@ doctor_check_jetendard_component() {
   fi
 }
 
-doctor_check_optional_setting() {
-  label="$1"
-  enabled="$2"
-  detail="$3"
-
-  if is_enabled "$enabled"; then
-    doctor_ok "$label is enabled ($detail)"
-  else
-    doctor_ok "$label is disabled"
-  fi
-}
-
 doctor_check_install_warnings() {
   if ! ensure_install_warnings_loaded; then
     doctor_ok "No install warning marker reader is installed"
@@ -1627,19 +1547,16 @@ run_doctor() {
       ;;
   esac
 
-  print_optional_stacks doctor
+  print_settings optional-stack doctor
 
+  # Doctor styles this whole line as a heading; the other surfaces print it plain.
   if [ "$readiness_app_groups_apply" = false ]; then
     print_section "macOS App Groups: not applicable for $(profile_context_label)"
   else
-    print_section "macOS App Groups:"
-    printf '%s\n' "$readiness_settings" | while IFS='|' read -r group_key group_kind group_name group_state group_summary; do
-      [ "$group_kind" = macos-app-group ] && [ "$group_state" != not-applicable ] || continue
-      doctor_check_optional_setting "$group_name" "$group_state" "$group_summary"
-    done
+    print_macos_app_groups doctor
   fi
 
-  print_shell_environment_status doctor
+  print_shell_environment doctor
   doctor_check_install_warnings
 
   if [ "$readiness_selection_status" != missing ]; then
