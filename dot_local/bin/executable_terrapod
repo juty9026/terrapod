@@ -149,16 +149,14 @@ print_colon_state_line() {
 }
 
 print_indented_colon_state_line() {
-  prefix="$1"
-  state="$2"
-  detail="${3:-}"
-
   printf '  '
-  printf '%-*s: ' "$STATE_LABEL_WIDTH" "$prefix"
-  print_state_word "$state"
-  if [ -n "$detail" ]; then
-    printf ' %s' "$detail"
-  fi
+  print_colon_state_line "$@"
+}
+
+print_check_line() {
+  print_styled "36" "$1"
+  printf ' %s is ' "$2"
+  print_state_word "$3"
   printf '\n'
 }
 
@@ -316,24 +314,9 @@ is_known_preset() {
   esac
 }
 
+# Takes a known Preset. Only workstation is limited to one profile.
 is_preset_available_for_profile() {
-  preset="$1"
-  profile="$2"
-
-  case "$preset" in
-    minimal|development)
-      return 0
-      ;;
-    workstation)
-      if [ "$profile" = "macos-terminal" ]; then
-        return 0
-      fi
-      return 1
-      ;;
-    *)
-      return 1
-      ;;
-  esac
+  [ "$1" != workstation ] || [ "$2" = macos-terminal ]
 }
 
 available_preset_args() {
@@ -342,11 +325,7 @@ available_preset_args() {
 
   for preset in $(known_presets); do
     if is_preset_available_for_profile "$preset" "$profile"; then
-      if [ -z "$preset_args" ]; then
-        preset_args="$preset"
-      else
-        preset_args="$preset_args|$preset"
-      fi
+      preset_args="${preset_args:+$preset_args|}$preset"
     fi
   done
 
@@ -394,10 +373,17 @@ fatal_gum_setup_failure() {
   fatal "gum failed during Terrapod Setup; fix gum and rerun 'tpod setup'"
 }
 
-setup_style() {
-  if ! gum style "$@"; then
-    fatal_gum_setup_failure
+# gum exits 130 when the user cancels a prompt.
+fatal_gum_prompt_exit() {
+  if [ "$1" -eq 130 ]; then
+    fatal "setup cancelled"
   fi
+
+  fatal_gum_setup_failure
+}
+
+setup_style() {
+  gum style "$@" || fatal_gum_setup_failure
 }
 
 setup_config_context() {
@@ -457,19 +443,8 @@ prompt_for_setup_preset() {
   profile="$1"
 
   show_setup_section "Choose a Preset" >&2
-  if preset="$(available_preset_choice_items "$profile" | gum choose --label-delimiter ":" --header "Preset" --height=6)"; then
-    status=0
-  else
-    status="$?"
-  fi
-
-  if [ "$status" -eq 130 ]; then
-    fatal "setup cancelled"
-  fi
-
-  if [ "$status" -ne 0 ]; then
-    fatal_gum_setup_failure
-  fi
+  preset="$(available_preset_choice_items "$profile" | gum choose --label-delimiter ":" --header "Preset" --height=6)" ||
+    fatal_gum_prompt_exit "$?"
 
   if [ -z "$preset" ]; then
     fatal "no Terrapod Preset selected"
@@ -490,22 +465,20 @@ show_setup_settings_summary() {
 confirm_setup_write() {
   config_file="$1"
 
-  if gum confirm "Write these Terrapod settings to $config_file?" --default=false; then
-    status=0
-  else
-    status="$?"
-  fi
+  status=0
+  gum confirm "Write these Terrapod settings to $config_file?" --default=false || status="$?"
 
-  if [ "$status" -eq 0 ]; then
-    return 0
-  fi
-
-  if [ "$status" -eq 1 ] || [ "$status" -eq 130 ]; then
-    printf '%s\n' "terrapod: setup cancelled" >&2
-    return 1
-  fi
-
-  fatal_gum_setup_failure
+  case "$status" in
+    0)
+      ;;
+    1|130)
+      printf '%s\n' "terrapod: setup cancelled" >&2
+      return 1
+      ;;
+    *)
+      fatal_gum_setup_failure
+      ;;
+  esac
 }
 
 # The explanation Setup prints before each prompt. Its first line comes from
@@ -575,26 +548,23 @@ prompt_setup_bool() {
   prompt_name="$(managed_setting_field "$key" name)"
   setup_confirm_actions "$current"
 
-  if gum confirm "Enable $prompt_name?" \
+  status=0
+  gum confirm "Enable $prompt_name?" \
     --default="$current" \
     --affirmative "$setup_affirmative" \
-    --negative "$setup_negative"; then
-    printf '%s\n' "true"
-    return
-  else
-    status="$?"
-  fi
+    --negative "$setup_negative" || status="$?"
 
-  if [ "$status" -eq 1 ]; then
-    printf '%s\n' "false"
-    return
-  fi
-
-  if [ "$status" -eq 130 ]; then
-    fatal "setup cancelled"
-  fi
-
-  fatal_gum_setup_failure
+  case "$status" in
+    0)
+      printf '%s\n' "true"
+      ;;
+    1)
+      printf '%s\n' "false"
+      ;;
+    *)
+      fatal_gum_prompt_exit "$status"
+      ;;
+  esac
 }
 
 # Settings text is the rendered 'key = value' lines, so Setup edits the very
@@ -710,17 +680,6 @@ print_config_file_guidance() {
   config_file_guidance_message
 }
 
-bool_state_label() {
-  case "$1" in
-    true)
-      printf '%s\n' "enabled"
-      ;;
-    *)
-      printf '%s\n' "disabled"
-      ;;
-  esac
-}
-
 # The Optional Development Workspace turns on the optional stacks it bundles,
 # so every optional stack answers the same "own key or the workspace key" rule.
 effective_optional_stack_enabled() {
@@ -735,17 +694,11 @@ ai_cli_tools_supported_profile() {
   managed_setting_applies_to_profile enableAiCliTools "$1"
 }
 
-executable_selection_helper_available() {
-  [ -x "$executable_selection_helper" ]
-}
-
 run_executable_selection() {
   mode="$1"
   show_payloads="${2:-false}"
-  ai_enabled="$(readiness_setting_field enableAiCliTools state)"
-  launcher_enabled="$(readiness_setting_field enableMacosAppGroupLauncher state)"
-  [ "$ai_enabled" = true ] || ai_enabled=false
-  [ "$launcher_enabled" = true ] || launcher_enabled=false
+  ai_enabled="$(readiness_setting_enabled enableAiCliTools)"
+  launcher_enabled="$(readiness_setting_enabled enableMacosAppGroupLauncher)"
 
   canonical_homebrew_prefix="$(standard_homebrew_prefix "$readiness_profile" 2>/dev/null || true)"
   TERRAPOD_STANDARD_HOMEBREW_PREFIX="$canonical_homebrew_prefix" \
@@ -798,20 +751,21 @@ EOF
   fi
 }
 
-readiness_setting_field() {
+# Prints true for an enabled setting, and false for a disabled or
+# not-applicable one.
+readiness_setting_enabled() {
   wanted_setting="$1"
-  wanted_field="$2"
-  while IFS='|' read -r row_key row_kind row_name row_state row_summary; do
-    [ "$row_key" = "$wanted_setting" ] || continue
-    case "$wanted_field" in
-      kind) printf '%s\n' "$row_kind" ;;
-      name) printf '%s\n' "$row_name" ;;
-      state) printf '%s\n' "$row_state" ;;
-      summary) printf '%s\n' "$row_summary" ;;
-    esac
+
+  while IFS='|' read -r row_key row_kind row_name row_state row_detail; do
+    if [ "$row_key" = "$wanted_setting" ] && [ "$row_state" = true ]; then
+      printf '%s\n' true
+      return
+    fi
   done <<EOF
 $readiness_settings
 EOF
+
+  printf '%s\n' false
 }
 
 # Profile requirements are separate from provider declarations. zsh is needed
@@ -860,7 +814,7 @@ evaluate_executable_selection() {
   readiness_selection_guidance=false
   readiness_managed_path=""
 
-  if ! executable_selection_helper_available; then
+  if [ ! -x "$executable_selection_helper" ]; then
     readiness_selection_status=missing
     evaluate_profile_requirements
     return
@@ -897,11 +851,7 @@ standard_homebrew_prefix() {
 }
 
 homebrew_prefix() {
-  if ! command -v brew >/dev/null 2>&1; then
-    return 1
-  fi
-
-  brew --prefix 2>/dev/null
+  command -v brew >/dev/null 2>&1 && brew --prefix 2>/dev/null
 }
 
 print_github_cli_extension_set_status() {
@@ -923,17 +873,9 @@ print_github_cli_extension_set_status() {
   available=
   while IFS='|' read -r extension extension_state; do
     if [ "$extension_state" = available ]; then
-      if [ -z "$available" ]; then
-        available="$extension"
-      else
-        available="$available, $extension"
-      fi
+      available="${available:+$available, }$extension"
     else
-      if [ -z "$missing" ]; then
-        missing="$extension"
-      else
-        missing="$missing, $extension"
-      fi
+      missing="${missing:+$missing, }$extension"
     fi
   done <<EOF
 $(terrapod_observe_github_cli_extension_set "$(command -v gh)")
@@ -946,37 +888,26 @@ EOF
   fi
 }
 
-print_optional_setting_status() {
-  label="$1"
-  enabled="$2"
-  detail="$3"
+# Renders the evaluated settings of one kind in schema order. The mode is the
+# surface: status and doctor add the detail, context names the state alone.
+# These rows report configured intent, not daemon health.
+print_settings() {
+  settings_kind="$1"
+  settings_mode="$2"
 
-  if is_enabled "$enabled"; then
-    print_indented_colon_state_line "$label" "enabled" "($detail)"
-  else
-    print_indented_colon_state_line "$label" "disabled"
-  fi
-}
-
-# All optional-stack surfaces render the evaluated rows in schema order.
-print_optional_stacks() {
-  stack_mode="$1"
-  [ "$stack_mode" = doctor ] || print_section "Optional stacks:"
-  while IFS='|' read -r stack_key stack_kind stack_name stack_state stack_detail; do
-    [ "$stack_kind" = optional-stack ] || continue
-    if [ "$stack_state" = not-applicable ]; then
-      case "$stack_mode" in
-        doctor) doctor_ok "$stack_name is not applicable for $(profile_context_label)" ;;
-        context) print_colon_state_line "$stack_name" "not applicable" "($(profile_context_label))" ;;
-        status) print_indented_colon_state_line "$stack_name" "not applicable" "($(profile_context_label))" ;;
-      esac
-    else
-      case "$stack_mode" in
-        doctor) doctor_check_optional_setting "$stack_name" "$stack_state" "$stack_detail" ;;
-        context) print_colon_state_line "$stack_name" "$(bool_state_label "$stack_state")" ;;
-        status) print_optional_setting_status "$stack_name" "$stack_state" "$stack_detail" ;;
-      esac
-    fi
+  while IFS='|' read -r row_key row_kind row_name row_state row_detail; do
+    [ "$row_kind" = "$settings_kind" ] || continue
+    case "$settings_mode:$row_state" in
+      doctor:not-applicable) doctor_ok "$row_name is not applicable for $(profile_context_label)" ;;
+      doctor:true) doctor_ok "$row_name is enabled ($row_detail)" ;;
+      doctor:*) doctor_ok "$row_name is disabled" ;;
+      context:not-applicable) print_colon_state_line "$row_name" "not applicable" "($(profile_context_label))" ;;
+      context:true) print_colon_state_line "$row_name" "enabled" ;;
+      context:*) print_colon_state_line "$row_name" "disabled" ;;
+      status:not-applicable) print_indented_colon_state_line "$row_name" "not applicable" "($(profile_context_label))" ;;
+      status:true) print_indented_colon_state_line "$row_name" "enabled" "($row_detail)" ;;
+      status:*) print_indented_colon_state_line "$row_name" "disabled" ;;
+    esac
   done <<EOF
 $readiness_settings
 EOF
@@ -994,45 +925,19 @@ any_macos_app_group_applies() {
   return 1
 }
 
-print_macos_app_group_status() {
+print_macos_app_groups() {
   if [ "$readiness_app_groups_apply" = false ]; then
     printf '%s\n' "macOS App Groups: not applicable for $(profile_context_label)"
     return
   fi
 
   print_section "macOS App Groups:"
-  printf '%s\n' "$readiness_settings" | while IFS='|' read -r group_key group_kind group_label group_state group_apps; do
-    if [ "$group_kind" != "macos-app-group" ] || [ "$group_state" = not-applicable ]; then
-      continue
-    fi
-
-    print_optional_setting_status \
-      "$group_label" \
-      "$group_state" \
-      "$group_apps"
-  done
+  print_settings macos-app-group "$1"
 }
 
-# Connection preferences report configured intent, not daemon health.
-print_shell_environment_status() {
-  environment_mode="$1"
+print_shell_environment() {
   print_section "Shell environment:"
-  while IFS='|' read -r environment_key environment_kind environment_name environment_state environment_summary; do
-    [ "$environment_kind" = shell-environment ] || continue
-    if [ "$environment_state" = not-applicable ]; then
-      if [ "$environment_mode" = doctor ]; then
-        doctor_ok "$environment_name is not applicable for $(profile_context_label)"
-      else
-        print_indented_colon_state_line "$environment_name" "not applicable" "($(profile_context_label))"
-      fi
-    elif [ "$environment_mode" = doctor ]; then
-      doctor_check_optional_setting "$environment_name" "$environment_state" "$environment_summary"
-    else
-      print_optional_setting_status "$environment_name" "$environment_state" "$environment_summary"
-    fi
-  done <<EOF
-$readiness_settings
-EOF
+  print_settings shell-environment "$1"
 }
 
 print_profile_requirement_status() {
@@ -1096,11 +1001,7 @@ install_warning_categories_csv() {
   [ -n "$readiness_install_warnings" ] || return 0
 
   while terrapod_install_warning_record_next; do
-    if [ -z "$categories" ]; then
-      categories="$warning_record_category"
-    else
-      categories="$categories, $warning_record_category"
-    fi
+    categories="${categories:+$categories, }$warning_record_category"
   done <<EOF
 $readiness_install_warnings
 EOF
@@ -1115,6 +1016,17 @@ print_install_warning_status() {
     print_colon_state_line "Install warnings" "present" "($categories)"
   else
     print_colon_state_line "Install warnings" "none"
+  fi
+}
+
+print_executable_selection_result() {
+  if [ "$readiness_selection_status" = missing ]; then
+    print_warning_line "executable selection helper is missing"
+  elif [ -n "$readiness_selection_output" ]; then
+    printf '%s\n' "$readiness_selection_output"
+  fi
+  if [ "$readiness_selection_status" = failed ]; then
+    print_warning_line "executable selection helper failed"
   fi
 }
 
@@ -1134,17 +1046,11 @@ run_status() {
   printf '%s\n' "Core Shell Stack source: Homebrew"
   print_github_cli_extension_set_status
   evaluate_executable_selection status
-  if [ "$readiness_selection_status" = missing ]; then
-    print_warning_line "executable selection helper is missing"
-  else
-    [ -z "$readiness_selection_output" ] || printf '%s\n' "$readiness_selection_output"
-  fi
-  if [ "$readiness_selection_status" = failed ]; then
-    print_warning_line "executable selection helper failed"
-  fi
-  print_optional_stacks status
-  print_macos_app_group_status
-  print_shell_environment_status status
+  print_executable_selection_result
+  print_section "Optional stacks:"
+  print_settings optional-stack status
+  print_macos_app_groups status
+  print_shell_environment status
   print_profile_requirement_status
   if [ "$profile" = "macos-terminal" ]; then
     print_jetendard_status
@@ -1189,44 +1095,18 @@ show_config_context() {
 }
 
 show_stack_context() {
-  print_optional_stacks context
-  print_shell_environment_status status
-
-  if [ "$readiness_app_groups_apply" = false ]; then
-    printf '%s\n' "macOS App Groups: not applicable for $(profile_context_label)"
-    return
-  fi
-
-  print_section "macOS App Groups:"
-  printf '%s\n' "$readiness_settings" | while IFS='|' read -r group_key group_kind group_label group_state group_apps; do
-    if [ "$group_kind" != "macos-app-group" ] || [ "$group_state" = not-applicable ]; then
-      continue
-    fi
-
-    print_colon_state_line "$group_label" "$(bool_state_label "$group_state")"
-  done
+  print_section "Optional stacks:"
+  print_settings optional-stack context
+  print_shell_environment status
+  print_macos_app_groups context
 }
 
 render_chezmoi_command() {
-  printf '%s' "chezmoi"
-
-  if [ -n "${TERRAPOD_CHEZMOI_CONFIG:-}" ]; then
-    printf ' --config %s' "$TERRAPOD_CHEZMOI_CONFIG"
-  fi
-
-  for arg do
-    printf ' %s' "$arg"
-  done
-
-  printf '\n'
+  printf '%s\n' "chezmoi${TERRAPOD_CHEZMOI_CONFIG:+ --config $TERRAPOD_CHEZMOI_CONFIG} $*"
 }
 
 run_chezmoi_command() {
-  if [ -n "${TERRAPOD_CHEZMOI_CONFIG:-}" ]; then
-    chezmoi --config "$TERRAPOD_CHEZMOI_CONFIG" "$@"
-  else
-    chezmoi "$@"
-  fi
+  chezmoi ${TERRAPOD_CHEZMOI_CONFIG:+--config "$TERRAPOD_CHEZMOI_CONFIG"} "$@"
 }
 
 show_diff_context() {
@@ -1259,39 +1139,14 @@ fatal_incomplete_managed_setup_config() {
   exit 1
 }
 
-run_apply_preflight() {
+require_complete_managed_setup_config() {
   config_file="$1"
   config_verdict="$2"
-  config_state="$(managed_setup_verdict_state "$config_verdict")"
 
-  if ! command -v chezmoi >/dev/null 2>&1; then
-    fatal "chezmoi is required before apply; install it or run the Terrapod installer, then rerun 'tpod apply'"
-  fi
-
-  print_styled "36" "Preflight:"
-  printf ' chezmoi is '
-  print_state_word "available"
-  printf '\n'
-
-  case "$config_state" in
+  case "$(managed_setup_verdict_state "$config_verdict")" in
     non-regular|unreadable)
       fatal "config path is not a readable file: $config_file"
       ;;
-    missing)
-      print_styled "36" "Preflight:"
-      printf ' config file is '
-      print_state_word "missing"
-      printf '\n'
-      ;;
-    *)
-      print_styled "36" "Preflight:"
-      printf ' config file is '
-      print_state_word "readable"
-      printf '\n'
-      ;;
-  esac
-
-  case "$config_state" in
     unsupported)
       fatal "$(managed_setup_verdict_detail "$config_verdict")"
       ;;
@@ -1301,16 +1156,37 @@ run_apply_preflight() {
   esac
 }
 
+run_apply_preflight() {
+  config_file="$1"
+  config_verdict="$2"
+
+  if ! command -v chezmoi >/dev/null 2>&1; then
+    fatal "chezmoi is required before apply; install it or run the Terrapod installer, then rerun 'tpod apply'"
+  fi
+
+  print_check_line "Preflight:" "chezmoi" "available"
+
+  case "$(managed_setup_verdict_state "$config_verdict")" in
+    non-regular|unreadable)
+      ;;
+    missing)
+      print_check_line "Preflight:" "config file" "missing"
+      ;;
+    *)
+      print_check_line "Preflight:" "config file" "readable"
+      ;;
+  esac
+
+  require_complete_managed_setup_config "$config_file" "$config_verdict"
+}
+
 validate_managed_target() {
   managed_output="$1"
   target="$2"
   label="$3"
 
   if printf '%s\n' "$managed_output" | grep -Fx "$target" >/dev/null; then
-    print_styled "36" "Post-apply validation:"
-    printf ' %s is ' "$label"
-    print_state_word "managed"
-    printf '\n'
+    print_check_line "Post-apply validation:" "$label" "managed"
     return 0
   fi
 
@@ -1320,11 +1196,7 @@ validate_managed_target() {
 }
 
 print_post_apply_validation_guidance() {
-  if [ -n "${TERRAPOD_CHEZMOI_CONFIG:-}" ]; then
-    printf '%s\n' "Run 'tpod chezmoi -- --config $TERRAPOD_CHEZMOI_CONFIG managed' to inspect managed targets, then rerun 'tpod apply'." >&2
-  else
-    printf '%s\n' "Run 'tpod chezmoi -- managed' to inspect managed targets, then rerun 'tpod apply'." >&2
-  fi
+  printf '%s\n' "Run 'tpod chezmoi -- ${TERRAPOD_CHEZMOI_CONFIG:+--config $TERRAPOD_CHEZMOI_CONFIG }managed' to inspect managed targets, then rerun 'tpod apply'." >&2
 }
 
 run_post_apply_validation() {
@@ -1395,32 +1267,16 @@ run_apply() {
     return 1
   fi
 
-  executable_selection_status=0
+  apply_status=0
   evaluate_executable_selection apply
-  if [ "$readiness_selection_status" = missing ]; then
-    print_warning_line "executable selection helper is missing"
-    executable_selection_status=1
-  else
-    [ -z "$readiness_selection_output" ] || printf '%s\n' "$readiness_selection_output"
-  fi
-  if [ "$readiness_selection_status" = failed ]; then
-    print_warning_line "executable selection helper failed"
-    executable_selection_status=1
-  fi
+  print_executable_selection_result
+  [ "$readiness_selection_status" = 0 ] || apply_status=1
 
-  validation_status=0
-  run_post_apply_validation || validation_status="$?"
+  run_post_apply_validation || apply_status=1
   print_remaining_install_warnings
 
-  if [ "$validation_status" -ne 0 ]; then
-    return "$validation_status"
-  fi
-
-  return "$executable_selection_status"
+  return "$apply_status"
 }
-
-doctor_failed=0
-doctor_guidance_printed=0
 
 doctor_ok() {
   printf '  '
@@ -1428,17 +1284,16 @@ doctor_ok() {
   printf ' - %s\n' "$1"
 }
 
-doctor_warn() {
-  printf '  '
-  print_state_word "warn"
-  printf ' - %s\n' "$1"
-  doctor_failed=1
-}
-
+# An advisory is a warning that does not make doctor fail.
 doctor_advisory() {
   printf '  '
   print_state_word "warn"
   printf ' - %s\n' "$1"
+}
+
+doctor_warn() {
+  doctor_advisory "$1"
+  doctor_failed=1
 }
 
 doctor_guidance() {
@@ -1501,18 +1356,6 @@ doctor_check_jetendard_component() {
   else
     doctor_warn "$label: $detail"
     doctor_guidance "Run 'tpod apply' to restore Jetendard. Quit Orca first when an Orca profile is out of sync."
-  fi
-}
-
-doctor_check_optional_setting() {
-  label="$1"
-  enabled="$2"
-  detail="$3"
-
-  if is_enabled "$enabled"; then
-    doctor_ok "$label is enabled ($detail)"
-  else
-    doctor_ok "$label is disabled"
   fi
 }
 
@@ -1627,19 +1470,16 @@ run_doctor() {
       ;;
   esac
 
-  print_optional_stacks doctor
+  print_settings optional-stack doctor
 
+  # Doctor styles this whole line as a heading; the other surfaces print it plain.
   if [ "$readiness_app_groups_apply" = false ]; then
     print_section "macOS App Groups: not applicable for $(profile_context_label)"
   else
-    print_section "macOS App Groups:"
-    printf '%s\n' "$readiness_settings" | while IFS='|' read -r group_key group_kind group_name group_state group_summary; do
-      [ "$group_kind" = macos-app-group ] && [ "$group_state" != not-applicable ] || continue
-      doctor_check_optional_setting "$group_name" "$group_state" "$group_summary"
-    done
+    print_macos_app_groups doctor
   fi
 
-  print_shell_environment_status doctor
+  print_shell_environment doctor
   doctor_check_install_warnings
 
   if [ "$readiness_selection_status" != missing ]; then
@@ -1680,23 +1520,6 @@ show_update_context() {
   fi
 }
 
-run_update_preflight() {
-  config_file="$1"
-  config_verdict="$2"
-
-  case "$(managed_setup_verdict_state "$config_verdict")" in
-    non-regular|unreadable)
-      fatal "config path is not a readable file: $config_file"
-      ;;
-    unsupported)
-      fatal "$(managed_setup_verdict_detail "$config_verdict")"
-      ;;
-    missing|incomplete)
-      fatal_incomplete_managed_setup_config "$config_verdict"
-      ;;
-  esac
-}
-
 # The refreshed command normally sits beside the running one, so a tpod
 # installed outside the default location hands off to itself; the default
 # install location stays the fallback for a tpod run straight from a checkout.
@@ -1730,7 +1553,7 @@ run_update() {
   config_file="$(terrapod_chezmoi_config_file)"
   config_verdict="$(managed_setup_config_verdict "$config_file")"
   show_update_context "$config_file" "$config_verdict"
-  run_update_preflight "$config_file" "$config_verdict"
+  require_complete_managed_setup_config "$config_file" "$config_verdict"
 
   if ! run_chezmoi_command update --exclude scripts; then
     printf '%s\n' "terrapod: chezmoi update failed; fix the error above, then rerun 'tpod update'." >&2
@@ -1744,15 +1567,12 @@ run_update() {
   exec "$refreshed_tpod" apply
 }
 
-# Preset expansion: a setting is on when the Preset lists it and it applies to
-# the profile. A setting that does not apply is written false, never omitted.
+# Preset expansion, for a Preset that validate_preset_for_profile accepted: a
+# setting is on when the Preset lists it and it applies to the profile. A
+# setting that does not apply is written false, never omitted.
 render_preset_data() {
   preset="$1"
   profile="$2"
-
-  if ! is_known_preset "$preset"; then
-    return 1
-  fi
 
   printf '%s\n' "profile = \"$profile\""
   for preset_key in $(managed_setting_keys); do
@@ -1765,29 +1585,17 @@ render_preset_data() {
   done
 }
 
-validate_preset() {
-  preset="$1"
-
-  if ! is_known_preset "$preset"; then
-    fail_usage "unknown Preset: $preset"
-  fi
-}
-
 validate_preset_for_profile() {
   preset="$1"
   profile="$2"
 
-  validate_preset "$preset"
+  if ! is_known_preset "$preset"; then
+    fail_usage "unknown Preset: $preset"
+  fi
 
   if ! is_preset_available_for_profile "$preset" "$profile"; then
     fail_usage "workstation Preset is only available for the macOS Terminal Profile"
   fi
-}
-
-assume_yes_requested() {
-  requested="$1"
-
-  [ "$requested" = "true" ] || [ "${TERRAPOD_ASSUME_YES:-}" = "1" ]
 }
 
 confirm_existing_config_update() {
@@ -1798,7 +1606,7 @@ confirm_existing_config_update() {
     return 0
   fi
 
-  if assume_yes_requested "$assume_yes"; then
+  if [ "$assume_yes" = "true" ] || [ "${TERRAPOD_ASSUME_YES:-}" = "1" ]; then
     return 0
   fi
 
@@ -1823,6 +1631,16 @@ confirm_existing_config_update() {
   esac
 }
 
+write_preset_settings() {
+  config_file="$1"
+  preset="$2"
+  settings_data="$3"
+
+  write_managed_settings "$config_file" "$settings_data" || return 1
+  printf '%s\n' "Configured Terrapod Preset '$preset' in $config_file"
+  printf '%s\n' "Run 'tpod apply' to apply these changes."
+}
+
 run_setup() {
   if [ "$#" -ne 0 ]; then
     fail_usage "setup accepts no arguments"
@@ -1844,9 +1662,7 @@ run_setup() {
     return 1
   fi
 
-  write_managed_settings "$config_file" "$setup_settings_data" || return 1
-  printf '%s\n' "Configured Terrapod Preset '$preset' in $config_file"
-  printf '%s\n' "Run 'tpod apply' to apply these changes."
+  write_preset_settings "$config_file" "$preset" "$setup_settings_data"
 }
 
 run_configure() {
@@ -1884,9 +1700,7 @@ run_configure() {
   validate_preset_for_profile "$preset" "$profile"
   managed_setup_config_write_preflight "$config_file" || return 1
   confirm_existing_config_update "$config_file" "$assume_yes"
-  write_managed_settings "$config_file" "$(render_preset_data "$preset" "$profile")" || return 1
-  printf '%s\n' "Configured Terrapod Preset '$preset' in $config_file"
-  printf '%s\n' "Run 'tpod apply' to apply these changes."
+  write_preset_settings "$config_file" "$preset" "$(render_preset_data "$preset" "$profile")"
 }
 
 # Test-only entry points, kept beside the command dispatch so no production
@@ -1904,42 +1718,34 @@ dispatch_test_hooks() {
 dispatch_test_hooks
 
 command_name="${1:-help}"
+[ "$#" -eq 0 ] || shift
 
 case "$command_name" in
   help|-h|--help)
     show_help
     ;;
   setup)
-    shift
     run_setup "$@"
     ;;
   configure)
-    shift
     run_configure "$@"
     ;;
   status)
-    shift
     run_status "$@"
     ;;
   doctor)
-    shift
     run_doctor "$@"
     ;;
   diff)
-    shift
     run_diff "$@"
     ;;
   apply)
-    shift
     run_apply "$@"
     ;;
   update)
-    shift
     run_update "$@"
     ;;
   chezmoi)
-    shift
-
     if [ "${1:-}" != "--" ]; then
       fail_usage "raw chezmoi commands must be separated with '--'"
     fi

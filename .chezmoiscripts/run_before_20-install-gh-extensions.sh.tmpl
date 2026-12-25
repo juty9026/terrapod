@@ -14,11 +14,7 @@ set -eu
 
 declare_install_warning_category gh-extensions "GitHub CLI Extension Set install needs attention"
 
-standard_gh_path() {
-  terrapod_standard_homebrew_gh_path "{{ .chezmoi.os }}"
-}
-
-gh_bin="$(standard_gh_path || true)"
+gh_bin="$(terrapod_standard_homebrew_gh_path "{{ .chezmoi.os }}" || true)"
 if [ -z "$gh_bin" ] || [ ! -x "$gh_bin" ]; then
   fail_install_warning_category "Install the mandatory Homebrew core bundle, then rerun tpod apply."
 fi
