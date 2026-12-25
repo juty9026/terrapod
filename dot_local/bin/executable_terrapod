@@ -153,6 +153,13 @@ print_indented_colon_state_line() {
   print_colon_state_line "$@"
 }
 
+print_check_line() {
+  print_styled "36" "$1"
+  printf ' %s is ' "$2"
+  print_state_word "$3"
+  printf '\n'
+}
+
 print_warning_line() {
   print_styled "33" "Warning:"
   printf ' %s\n' "$1"
@@ -1061,6 +1068,17 @@ print_install_warning_status() {
   fi
 }
 
+print_executable_selection_result() {
+  if [ "$readiness_selection_status" = missing ]; then
+    print_warning_line "executable selection helper is missing"
+  elif [ -n "$readiness_selection_output" ]; then
+    printf '%s\n' "$readiness_selection_output"
+  fi
+  if [ "$readiness_selection_status" = failed ]; then
+    print_warning_line "executable selection helper failed"
+  fi
+}
+
 run_status() {
   if [ "$#" -ne 0 ]; then
     fail_usage "status accepts no arguments"
@@ -1077,14 +1095,7 @@ run_status() {
   printf '%s\n' "Core Shell Stack source: Homebrew"
   print_github_cli_extension_set_status
   evaluate_executable_selection status
-  if [ "$readiness_selection_status" = missing ]; then
-    print_warning_line "executable selection helper is missing"
-  else
-    [ -z "$readiness_selection_output" ] || printf '%s\n' "$readiness_selection_output"
-  fi
-  if [ "$readiness_selection_status" = failed ]; then
-    print_warning_line "executable selection helper failed"
-  fi
+  print_executable_selection_result
   print_section "Optional stacks:"
   print_settings optional-stack status
   print_macos_app_groups status
@@ -1191,39 +1202,14 @@ fatal_incomplete_managed_setup_config() {
   exit 1
 }
 
-run_apply_preflight() {
+require_complete_managed_setup_config() {
   config_file="$1"
   config_verdict="$2"
-  config_state="$(managed_setup_verdict_state "$config_verdict")"
 
-  if ! command -v chezmoi >/dev/null 2>&1; then
-    fatal "chezmoi is required before apply; install it or run the Terrapod installer, then rerun 'tpod apply'"
-  fi
-
-  print_styled "36" "Preflight:"
-  printf ' chezmoi is '
-  print_state_word "available"
-  printf '\n'
-
-  case "$config_state" in
+  case "$(managed_setup_verdict_state "$config_verdict")" in
     non-regular|unreadable)
       fatal "config path is not a readable file: $config_file"
       ;;
-    missing)
-      print_styled "36" "Preflight:"
-      printf ' config file is '
-      print_state_word "missing"
-      printf '\n'
-      ;;
-    *)
-      print_styled "36" "Preflight:"
-      printf ' config file is '
-      print_state_word "readable"
-      printf '\n'
-      ;;
-  esac
-
-  case "$config_state" in
     unsupported)
       fatal "$(managed_setup_verdict_detail "$config_verdict")"
       ;;
@@ -1233,16 +1219,37 @@ run_apply_preflight() {
   esac
 }
 
+run_apply_preflight() {
+  config_file="$1"
+  config_verdict="$2"
+
+  if ! command -v chezmoi >/dev/null 2>&1; then
+    fatal "chezmoi is required before apply; install it or run the Terrapod installer, then rerun 'tpod apply'"
+  fi
+
+  print_check_line "Preflight:" "chezmoi" "available"
+
+  case "$(managed_setup_verdict_state "$config_verdict")" in
+    non-regular|unreadable)
+      ;;
+    missing)
+      print_check_line "Preflight:" "config file" "missing"
+      ;;
+    *)
+      print_check_line "Preflight:" "config file" "readable"
+      ;;
+  esac
+
+  require_complete_managed_setup_config "$config_file" "$config_verdict"
+}
+
 validate_managed_target() {
   managed_output="$1"
   target="$2"
   label="$3"
 
   if printf '%s\n' "$managed_output" | grep -Fx "$target" >/dev/null; then
-    print_styled "36" "Post-apply validation:"
-    printf ' %s is ' "$label"
-    print_state_word "managed"
-    printf '\n'
+    print_check_line "Post-apply validation:" "$label" "managed"
     return 0
   fi
 
@@ -1327,32 +1334,16 @@ run_apply() {
     return 1
   fi
 
-  executable_selection_status=0
+  apply_status=0
   evaluate_executable_selection apply
-  if [ "$readiness_selection_status" = missing ]; then
-    print_warning_line "executable selection helper is missing"
-    executable_selection_status=1
-  else
-    [ -z "$readiness_selection_output" ] || printf '%s\n' "$readiness_selection_output"
-  fi
-  if [ "$readiness_selection_status" = failed ]; then
-    print_warning_line "executable selection helper failed"
-    executable_selection_status=1
-  fi
+  print_executable_selection_result
+  [ "$readiness_selection_status" = 0 ] || apply_status=1
 
-  validation_status=0
-  run_post_apply_validation || validation_status="$?"
+  run_post_apply_validation || apply_status=1
   print_remaining_install_warnings
 
-  if [ "$validation_status" -ne 0 ]; then
-    return "$validation_status"
-  fi
-
-  return "$executable_selection_status"
+  return "$apply_status"
 }
-
-doctor_failed=0
-doctor_guidance_printed=0
 
 doctor_ok() {
   printf '  '
@@ -1360,17 +1351,16 @@ doctor_ok() {
   printf ' - %s\n' "$1"
 }
 
-doctor_warn() {
-  printf '  '
-  print_state_word "warn"
-  printf ' - %s\n' "$1"
-  doctor_failed=1
-}
-
+# An advisory is a warning that does not make doctor fail.
 doctor_advisory() {
   printf '  '
   print_state_word "warn"
   printf ' - %s\n' "$1"
+}
+
+doctor_warn() {
+  doctor_advisory "$1"
+  doctor_failed=1
 }
 
 doctor_guidance() {
@@ -1597,23 +1587,6 @@ show_update_context() {
   fi
 }
 
-run_update_preflight() {
-  config_file="$1"
-  config_verdict="$2"
-
-  case "$(managed_setup_verdict_state "$config_verdict")" in
-    non-regular|unreadable)
-      fatal "config path is not a readable file: $config_file"
-      ;;
-    unsupported)
-      fatal "$(managed_setup_verdict_detail "$config_verdict")"
-      ;;
-    missing|incomplete)
-      fatal_incomplete_managed_setup_config "$config_verdict"
-      ;;
-  esac
-}
-
 # The refreshed command normally sits beside the running one, so a tpod
 # installed outside the default location hands off to itself; the default
 # install location stays the fallback for a tpod run straight from a checkout.
@@ -1647,7 +1620,7 @@ run_update() {
   config_file="$(terrapod_chezmoi_config_file)"
   config_verdict="$(managed_setup_config_verdict "$config_file")"
   show_update_context "$config_file" "$config_verdict"
-  run_update_preflight "$config_file" "$config_verdict"
+  require_complete_managed_setup_config "$config_file" "$config_verdict"
 
   if ! run_chezmoi_command update --exclude scripts; then
     printf '%s\n' "terrapod: chezmoi update failed; fix the error above, then rerun 'tpod update'." >&2
