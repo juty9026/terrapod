@@ -12,11 +12,7 @@ set -eu
 
 declare_install_warning_category mise-tools "mise tool install needs attention"
 
-standard_mise_path() {
-  terrapod_standard_homebrew_mise_path "{{ .chezmoi.os }}"
-}
-
-mise_bin="$(standard_mise_path || true)"
+mise_bin="$(terrapod_standard_homebrew_mise_path "{{ .chezmoi.os }}" || true)"
 if [ -z "$mise_bin" ] || [ ! -x "$mise_bin" ]; then
   fail_install_warning_category "Install the mandatory Homebrew core bundle, then rerun tpod apply."
 fi

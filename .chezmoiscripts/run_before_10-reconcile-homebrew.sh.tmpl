@@ -42,6 +42,11 @@ terrapod_homebrew_core_permission_guidance() {
   printf '%s\n' "If this was a permissions failure, check Homebrew prefix permissions without broad ownership changes."
 }
 
+stop_after_homebrew_core_failure() {
+  mark_install_warning homebrew-core "Homebrew core install needs attention" "$1"
+  exit_after_install_warning
+}
+
 {{ if not $enableColima -}}
 clear_install_warning homebrew-colima
 {{ end -}}
@@ -82,21 +87,10 @@ if [ -z "$brew_bin" ]; then
 {{ end -}}
   echo "Installing Homebrew..."
   homebrew_installer="$(mktemp "${TMPDIR:-/tmp}/terrapod-homebrew-install.XXXXXX")"
-  if ! curl -fsSL https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh -o "$homebrew_installer"; then
+  if ! curl -fsSL https://raw.githubusercontent.com/Homebrew/install/HEAD/install.sh -o "$homebrew_installer" ||
+    ! NONINTERACTIVE=1 /bin/bash "$homebrew_installer"; then
     rm -f "$homebrew_installer"
-    mark_install_warning \
-      homebrew-core \
-      "Homebrew core install needs attention" \
-      "Install Homebrew from https://brew.sh, then rerun tpod apply."
-    exit_after_install_warning
-  fi
-  if ! NONINTERACTIVE=1 /bin/bash "$homebrew_installer"; then
-    rm -f "$homebrew_installer"
-    mark_install_warning \
-      homebrew-core \
-      "Homebrew core install needs attention" \
-      "Install Homebrew from https://brew.sh, then rerun tpod apply."
-    exit_after_install_warning
+    stop_after_homebrew_core_failure "Install Homebrew from https://brew.sh, then rerun tpod apply."
   fi
   rm -f "$homebrew_installer"
   brew_bin="$(terrapod_homebrew_find_standard_brew "{{ .chezmoi.os }}" || true)"
@@ -104,22 +98,13 @@ fi
 
 if [ -z "$brew_bin" ]; then
   echo "Homebrew install finished, but brew was not found." >&2
-  mark_install_warning \
-    homebrew-core \
-    "Homebrew core install needs attention" \
-    "Install Homebrew from https://brew.sh, then rerun tpod apply."
-  exit_after_install_warning
+  stop_after_homebrew_core_failure "Install Homebrew from https://brew.sh, then rerun tpod apply."
 fi
 
 if ! terrapod_homebrew_load_shellenv "$brew_bin"; then
-  mark_install_warning \
-    homebrew-core \
-    "Homebrew core install needs attention" \
-    "Fix Homebrew shellenv, then rerun tpod apply."
-  exit_after_install_warning
-else
-  brew analytics off >/dev/null 2>&1 || true
+  stop_after_homebrew_core_failure "Fix Homebrew shellenv, then rerun tpod apply."
 fi
+brew analytics off >/dev/null 2>&1 || true
 
 core_brewfile="{{ .chezmoi.sourceDir }}/Brewfile"
 
