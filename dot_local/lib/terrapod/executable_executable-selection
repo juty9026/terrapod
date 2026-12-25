@@ -114,10 +114,6 @@ initialize_managed_path() {
   managed_path_value="$(mise_bin_paths | tr '\n' ':')$login_path"
 }
 
-managed_path() {
-  printf '%s\n' "$managed_path_value"
-}
-
 # command -v inside a given PATH. The subshell keeps the assignment from
 # leaking into the rest of the check, and the hash table is dropped because a
 # command this process already ran -- mise, brew -- would otherwise report
@@ -129,10 +125,6 @@ resolve_in() {
     hash -r 2>/dev/null || true
     command -v "$2" 2>/dev/null
   )
-}
-
-resolve_in_path() {
-  resolve_in "$managed_path_value" "$1"
 }
 
 # The managed PATH with one directory dropped. Used to ask what a shim forwards
@@ -262,17 +254,9 @@ active_records() {
   optional_records
 }
 
-inventory_file() {
-  provider="$1"
-  inventory_dir="${TERRAPOD_EXECUTABLE_SELECTION_INVENTORY_DIR:-}"
-  [ -n "$inventory_dir" ] || return 1
-  printf '%s/%s\n' "$inventory_dir" "$provider"
-}
-
 inventory_contains() {
-  provider="$1"
+  file="$TERRAPOD_EXECUTABLE_SELECTION_INVENTORY_DIR/$1"
   package="$2"
-  file="$(inventory_file "$provider")" || return 1
   [ -f "$file" ] || return 1
   awk -v package="$package" '$0 == package { found = 1 } END { exit found ? 0 : 1 }' "$file"
 }
@@ -421,12 +405,22 @@ matches_canonical() {
   }
 }
 
-print_failure() {
+record_failure() {
   message="$1"
+  failure_found=1
+  issue_found=1
   case "$mode" in
     doctor|status) printf '  failure - %s\n' "$message" ;;
     apply) printf '  warning - %s\n' "$message" ;;
   esac
+}
+
+# Optional machine-readable result for readiness consumers: this check printed
+# guidance of its own.
+report_guidance_printed() {
+  if [ -n "${TERRAPOD_EXECUTABLE_SELECTION_GUIDANCE_FILE:-}" ]; then
+    printf '%s\n' present >"$TERRAPOD_EXECUTABLE_SELECTION_GUIDANCE_FILE"
+  fi
 }
 
 # Advisories are buffered rather than printed as they are found, so the shape
@@ -465,9 +459,7 @@ buffer_advisory() {
 # prints the shared canonical directory only when its canonical paths share
 # one, and falls back to a line per package when they do not.
 render_advisories() {
-  if [ -n "$advisory_records" ] && [ -n "${TERRAPOD_EXECUTABLE_SELECTION_GUIDANCE_FILE:-}" ]; then
-    printf '%s\n' present > "$TERRAPOD_EXECUTABLE_SELECTION_GUIDANCE_FILE"
-  fi
+  [ -z "$advisory_records" ] || report_guidance_printed
   printf '%s' "$advisory_records" | awk \
     -v guidance="Adjust PATH or remove the other installation manually, then rerun 'tpod doctor'." '
     BEGIN {
@@ -647,9 +639,7 @@ render_leftover_payloads() {
   leftover_found="$(printf '%s\n' "$leftover_listing" | awk 'NF { count++ } END { print count + 0 }')"
   [ "$leftover_found" -gt 0 ] || return 0
 
-  if [ -n "${TERRAPOD_EXECUTABLE_SELECTION_GUIDANCE_FILE:-}" ]; then
-    printf '%s\n' present > "$TERRAPOD_EXECUTABLE_SELECTION_GUIDANCE_FILE"
-  fi
+  report_guidance_printed
 
   leftover_total=""
   if [ "$leftover_detail" = "true" ]; then
@@ -688,7 +678,7 @@ fi
 # A verdict that cannot be made invocation-independent still has to be
 # interpretable, so the PATH it was computed from is named.
 if [ "$managed_path_inherited" -eq 1 ]; then
-  printf '  note - executable selection judged against the inherited PATH: %s\n' "$(managed_path)"
+  printf '  note - executable selection judged against the inherited PATH: %s\n' "$managed_path_value"
 fi
 
 failure_found=0
@@ -701,24 +691,18 @@ while IFS='|' read -r provider package command; do
   representative="$(first_candidate "$candidates")"
 
   if ! provider_has_package "$provider" "$package" "$candidates"; then
-    print_failure "$package is not installed through $(provider_label "$provider")"
-    failure_found=1
-    issue_found=1
+    record_failure "$package is not installed through $(provider_label "$provider")"
     continue
   fi
 
   if ! any_candidate_installed "$candidates"; then
-    print_failure "$package canonical executable is missing: ${representative:-unknown}"
-    failure_found=1
-    issue_found=1
+    record_failure "$package canonical executable is missing: ${representative:-unknown}"
     continue
   fi
 
-  actual="$(resolve_in_path "$command" || true)"
+  actual="$(resolve_in "$managed_path_value" "$command" || true)"
   if [ -z "$actual" ]; then
-    print_failure "$package is unavailable on PATH (canonical: $representative)"
-    failure_found=1
-    issue_found=1
+    record_failure "$package is unavailable on PATH (canonical: $representative)"
     continue
   fi
 
@@ -739,14 +723,12 @@ EOF
 
 render_advisories
 
-# apply and doctor report the finding. status only summarizes readiness, which
-# this advisory deliberately does not affect, so it has nothing to add there.
-case "$mode" in
-  apply|doctor) render_leftover_payloads "$show_payloads" ;;
-esac
-
+# apply and doctor report leftover payloads. status only summarizes readiness,
+# which that advisory deliberately does not affect, so it has nothing to add
+# there.
 case "$mode" in
   apply)
+    render_leftover_payloads "$show_payloads"
     exit 0
     ;;
   status)
@@ -758,6 +740,7 @@ case "$mode" in
     exit 0
     ;;
   doctor)
+    render_leftover_payloads "$show_payloads"
     if [ "$issue_found" -eq 0 ]; then
       printf '%s\n' "Canonical executable selection: ready"
     fi
