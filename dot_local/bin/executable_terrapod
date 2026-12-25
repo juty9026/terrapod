@@ -325,11 +325,7 @@ available_preset_args() {
 
   for preset in $(known_presets); do
     if is_preset_available_for_profile "$preset" "$profile"; then
-      if [ -z "$preset_args" ]; then
-        preset_args="$preset"
-      else
-        preset_args="$preset_args|$preset"
-      fi
+      preset_args="${preset_args:+$preset_args|}$preset"
     fi
   done
 
@@ -698,17 +694,11 @@ ai_cli_tools_supported_profile() {
   managed_setting_applies_to_profile enableAiCliTools "$1"
 }
 
-executable_selection_helper_available() {
-  [ -x "$executable_selection_helper" ]
-}
-
 run_executable_selection() {
   mode="$1"
   show_payloads="${2:-false}"
-  ai_enabled="$(readiness_setting_field enableAiCliTools state)"
-  launcher_enabled="$(readiness_setting_field enableMacosAppGroupLauncher state)"
-  [ "$ai_enabled" = true ] || ai_enabled=false
-  [ "$launcher_enabled" = true ] || launcher_enabled=false
+  ai_enabled="$(readiness_setting_enabled enableAiCliTools)"
+  launcher_enabled="$(readiness_setting_enabled enableMacosAppGroupLauncher)"
 
   canonical_homebrew_prefix="$(standard_homebrew_prefix "$readiness_profile" 2>/dev/null || true)"
   TERRAPOD_STANDARD_HOMEBREW_PREFIX="$canonical_homebrew_prefix" \
@@ -761,20 +751,21 @@ EOF
   fi
 }
 
-readiness_setting_field() {
+# Prints true for an enabled setting, and false for a disabled or
+# not-applicable one.
+readiness_setting_enabled() {
   wanted_setting="$1"
-  wanted_field="$2"
-  while IFS='|' read -r row_key row_kind row_name row_state row_summary; do
-    [ "$row_key" = "$wanted_setting" ] || continue
-    case "$wanted_field" in
-      kind) printf '%s\n' "$row_kind" ;;
-      name) printf '%s\n' "$row_name" ;;
-      state) printf '%s\n' "$row_state" ;;
-      summary) printf '%s\n' "$row_summary" ;;
-    esac
+
+  while IFS='|' read -r row_key row_kind row_name row_state row_detail; do
+    if [ "$row_key" = "$wanted_setting" ] && [ "$row_state" = true ]; then
+      printf '%s\n' true
+      return
+    fi
   done <<EOF
 $readiness_settings
 EOF
+
+  printf '%s\n' false
 }
 
 # Profile requirements are separate from provider declarations. zsh is needed
@@ -823,7 +814,7 @@ evaluate_executable_selection() {
   readiness_selection_guidance=false
   readiness_managed_path=""
 
-  if ! executable_selection_helper_available; then
+  if [ ! -x "$executable_selection_helper" ]; then
     readiness_selection_status=missing
     evaluate_profile_requirements
     return
@@ -860,11 +851,7 @@ standard_homebrew_prefix() {
 }
 
 homebrew_prefix() {
-  if ! command -v brew >/dev/null 2>&1; then
-    return 1
-  fi
-
-  brew --prefix 2>/dev/null
+  command -v brew >/dev/null 2>&1 && brew --prefix 2>/dev/null
 }
 
 print_github_cli_extension_set_status() {
@@ -886,17 +873,9 @@ print_github_cli_extension_set_status() {
   available=
   while IFS='|' read -r extension extension_state; do
     if [ "$extension_state" = available ]; then
-      if [ -z "$available" ]; then
-        available="$extension"
-      else
-        available="$available, $extension"
-      fi
+      available="${available:+$available, }$extension"
     else
-      if [ -z "$missing" ]; then
-        missing="$extension"
-      else
-        missing="$missing, $extension"
-      fi
+      missing="${missing:+$missing, }$extension"
     fi
   done <<EOF
 $(terrapod_observe_github_cli_extension_set "$(command -v gh)")
@@ -1022,11 +1001,7 @@ install_warning_categories_csv() {
   [ -n "$readiness_install_warnings" ] || return 0
 
   while terrapod_install_warning_record_next; do
-    if [ -z "$categories" ]; then
-      categories="$warning_record_category"
-    else
-      categories="$categories, $warning_record_category"
-    fi
+    categories="${categories:+$categories, }$warning_record_category"
   done <<EOF
 $readiness_install_warnings
 EOF
@@ -1127,25 +1102,11 @@ show_stack_context() {
 }
 
 render_chezmoi_command() {
-  printf '%s' "chezmoi"
-
-  if [ -n "${TERRAPOD_CHEZMOI_CONFIG:-}" ]; then
-    printf ' --config %s' "$TERRAPOD_CHEZMOI_CONFIG"
-  fi
-
-  for arg do
-    printf ' %s' "$arg"
-  done
-
-  printf '\n'
+  printf '%s\n' "chezmoi${TERRAPOD_CHEZMOI_CONFIG:+ --config $TERRAPOD_CHEZMOI_CONFIG} $*"
 }
 
 run_chezmoi_command() {
-  if [ -n "${TERRAPOD_CHEZMOI_CONFIG:-}" ]; then
-    chezmoi --config "$TERRAPOD_CHEZMOI_CONFIG" "$@"
-  else
-    chezmoi "$@"
-  fi
+  chezmoi ${TERRAPOD_CHEZMOI_CONFIG:+--config "$TERRAPOD_CHEZMOI_CONFIG"} "$@"
 }
 
 show_diff_context() {
@@ -1235,11 +1196,7 @@ validate_managed_target() {
 }
 
 print_post_apply_validation_guidance() {
-  if [ -n "${TERRAPOD_CHEZMOI_CONFIG:-}" ]; then
-    printf '%s\n' "Run 'tpod chezmoi -- --config $TERRAPOD_CHEZMOI_CONFIG managed' to inspect managed targets, then rerun 'tpod apply'." >&2
-  else
-    printf '%s\n' "Run 'tpod chezmoi -- managed' to inspect managed targets, then rerun 'tpod apply'." >&2
-  fi
+  printf '%s\n' "Run 'tpod chezmoi -- ${TERRAPOD_CHEZMOI_CONFIG:+--config $TERRAPOD_CHEZMOI_CONFIG }managed' to inspect managed targets, then rerun 'tpod apply'." >&2
 }
 
 run_post_apply_validation() {
@@ -1761,42 +1718,34 @@ dispatch_test_hooks() {
 dispatch_test_hooks
 
 command_name="${1:-help}"
+[ "$#" -eq 0 ] || shift
 
 case "$command_name" in
   help|-h|--help)
     show_help
     ;;
   setup)
-    shift
     run_setup "$@"
     ;;
   configure)
-    shift
     run_configure "$@"
     ;;
   status)
-    shift
     run_status "$@"
     ;;
   doctor)
-    shift
     run_doctor "$@"
     ;;
   diff)
-    shift
     run_diff "$@"
     ;;
   apply)
-    shift
     run_apply "$@"
     ;;
   update)
-    shift
     run_update "$@"
     ;;
   chezmoi)
-    shift
-
     if [ "${1:-}" != "--" ]; then
       fail_usage "raw chezmoi commands must be separated with '--'"
     fi
